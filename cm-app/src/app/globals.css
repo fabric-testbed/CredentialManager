@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -46,52 +46,67 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
 
-  /* FABRIC Brand Colors */
-  --color-fabric-primary: #5798bc;
-  --color-fabric-primary-dark: #1f6a8c;
-  --color-fabric-primary-light: #8ac9ef;
+  /* FABRIC brand palette - kept in step with the portal (fabric-portal
+     styles/custom.scss), so this app and the portal read as one site. */
+  --color-fabric-primary: #2196c9;
+  --color-fabric-primary-dark: #1b3a5c;
+  --color-fabric-primary-light: #5bc4e5;
   --color-fabric-success: #008e7a;
   --color-fabric-danger: #b00020;
-  --color-fabric-warning: #ff8542;
-  --color-fabric-info: #b481a4;
-  --color-fabric-dark: #374955;
-  --color-fabric-secondary: #838385;
+  --color-fabric-warning: #f5c518;
+  --color-fabric-warning-dark: #d4a800;
+  --color-fabric-info: #2196c9;
+  --color-fabric-dark: #1b3a5c;
+  --color-fabric-secondary: #5a6370;
   --color-fabric-bg-light: #f8f9fa;
+  --color-fabric-navy: #1b3a5c;
+  --color-fabric-blue: #1a73b5;
+  --color-fabric-light: #eaf4fb;
+  --color-fabric-gray-100: #f0f2f5;
+  --color-fabric-gray-200: #e2e6ea;
+  --color-fabric-gray-400: #9ba3ae;
+  --color-fabric-gray-600: #5a6370;
+  --color-fabric-gray-800: #2d3540;
+
+  /* Portal card shadows */
+  --shadow-fabric-card: 0 2px 12px rgba(27, 58, 92, 0.08), 0 1px 3px rgba(27, 58, 92, 0.06);
+  --shadow-fabric-card-hover: 0 8px 32px rgba(27, 58, 92, 0.14), 0 2px 8px rgba(27, 58, 92, 0.08);
 }
 
 :root {
-  --radius: 0.625rem;
+  /* rounded-xl (cards) resolves to 1rem, the portal's card radius. */
+  --radius: 0.75rem;
   --background: #ffffff;
-  --foreground: #1a1a1a;
+  --foreground: #2d3540;
   --card: #ffffff;
-  --card-foreground: #1a1a1a;
+  --card-foreground: #2d3540;
   --popover: #ffffff;
-  --popover-foreground: #1a1a1a;
-  --primary: #5798bc;
+  --popover-foreground: #2d3540;
+  --primary: #2196c9;
   --primary-foreground: #ffffff;
-  --secondary: #f8f9fa;
-  --secondary-foreground: #374955;
-  --muted: #f8f9fa;
-  --muted-foreground: #838385;
-  --accent: #f8f9fa;
-  --accent-foreground: #374955;
+  --secondary: #f0f2f5;
+  --secondary-foreground: #1b3a5c;
+  --muted: #f0f2f5;
+  --muted-foreground: #5a6370;
+  --accent: #eaf4fb;
+  --accent-foreground: #1b3a5c;
   --destructive: #b00020;
-  --border: #e0e0e0;
-  --input: #e0e0e0;
-  --ring: #5798bc;
-  --chart-1: #5798bc;
+  --border: #e2e6ea;
+  --input: #e2e6ea;
+  --ring: #2196c9;
+  --chart-1: #2196c9;
   --chart-2: #008e7a;
-  --chart-3: #b481a4;
-  --chart-4: #ff8542;
-  --chart-5: #374955;
+  --chart-3: #1a73b5;
+  --chart-4: #f5c518;
+  --chart-5: #1b3a5c;
   --sidebar: #f8f9fa;
-  --sidebar-foreground: #1a1a1a;
-  --sidebar-primary: #5798bc;
+  --sidebar-foreground: #2d3540;
+  --sidebar-primary: #2196c9;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f8f9fa;
-  --sidebar-accent-foreground: #374955;
-  --sidebar-border: #e0e0e0;
-  --sidebar-ring: #5798bc;
+  --sidebar-accent: #eaf4fb;
+  --sidebar-accent-foreground: #1b3a5c;
+  --sidebar-border: #e2e6ea;
+  --sidebar-ring: #2196c9;
 }
 
 @layer base {
@@ -99,11 +114,18 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-      "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+    @apply bg-background text-foreground font-sans;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: var(--color-fabric-gray-800);
+    line-height: 1.2;
   }
   p {
     line-height: 180%;
@@ -111,15 +133,19 @@
     color: rgba(0, 0, 0, 0.85);
   }
   a {
-    color: var(--color-fabric-primary-dark);
+    color: var(--color-fabric-primary);
     text-decoration: none;
   }
   a:hover {
-    color: var(--color-fabric-primary-light);
-    text-decoration: none;
+    color: var(--color-fabric-navy);
+    text-decoration: underline;
   }
   p a {
     color: var(--color-fabric-primary);
-    font-weight: 600;
+  }
+  /* Keyboard focus only, as on the portal; mouse focus stays clean. */
+  a:focus-visible {
+    outline: 2px solid var(--color-fabric-primary);
+    outline-offset: 2px;
   }
 }

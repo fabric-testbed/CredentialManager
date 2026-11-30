@@ -520,7 +520,7 @@ export default function CredentialManagerPage() {
   const renderTokenList = () => (
     <div className="mt-3">
       {listSuccess && tokenList.length > 0 ? (
-        <div className="rounded-md border overflow-auto">
+        <div className="rounded-xl border border-fabric-gray-200 bg-white shadow-fabric-card overflow-auto">
           <Table>
             <TableHeader>
               <TableRow>
