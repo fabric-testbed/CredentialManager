@@ -27,7 +27,7 @@ export default function SpinnerFullPage({
       {btnText && btnPath && (
         <Link
           href={btnPath}
-          className="mt-4 px-4 py-2 bg-fabric-primary text-white rounded hover:bg-fabric-primary-dark"
+          className="mt-4 px-4 py-2 bg-fabric-primary text-white rounded-md no-underline hover:no-underline hover:brightness-90"
         >
           {btnText}
         </Link>

@@ -7,6 +7,16 @@ import { cn } from "@/lib/utils";
 import { featureFlags } from "@/lib/config";
 import { useStorageOperator } from "@/hooks/use-storage-operator";
 
+// The portal's nav link: quiet gray text, and a yellow rule under the page
+// you are on (and under whatever you hover).
+const navLinkClass = (active: boolean) =>
+  cn(
+    "px-2 py-3 text-[15px] no-underline hover:no-underline border-b-[3px] transition-colors",
+    active
+      ? "border-fabric-warning text-fabric-gray-600"
+      : "border-transparent text-fabric-gray-800 hover:border-fabric-warning hover:text-fabric-gray-600"
+  );
+
 interface HeaderProps {
   cmUserStatus: string;
 }
@@ -27,41 +37,31 @@ export default function Header({ cmUserStatus }: HeaderProps) {
   };
 
   return (
-    <nav className="flex items-center justify-between p-2 bg-fabric-bg-light">
-      <Link href="/" className="flex items-center gap-2 no-underline">
+    <nav className="sticky top-0 z-50 flex items-center justify-between px-2 bg-fabric-bg-light text-[15px]">
+      <Link href="/" className="flex items-center gap-2 py-2 no-underline hover:no-underline">
         <Image
           src="/fabric-brand.png"
-          width={70}
-          height={30}
+          width={51}
+          height={24}
           alt="FABRIC Logo"
         />
-        <span className="text-fabric-dark font-medium">
+        <span className="text-fabric-navy font-medium">
           FABRIC Credential Manager
         </span>
       </Link>
 
       {cmUserStatus === "active" && (
-        <div className="flex flex-row gap-1">
+        <div className="flex flex-row gap-2 self-stretch items-stretch">
           <Link
             href="/"
-            className={cn(
-              "px-3 py-1 text-sm rounded no-underline",
-              pathname === "/"
-                ? "bg-fabric-primary text-white"
-                : "border border-fabric-primary text-fabric-primary hover:bg-fabric-primary/10"
-            )}
+            className={navLinkClass(pathname === "/")}
           >
             FABRIC Tokens
           </Link>
           {featureFlags.llmTokens && (
             <Link
               href="/llm"
-              className={cn(
-                "px-3 py-1 text-sm rounded no-underline",
-                pathname === "/llm"
-                  ? "bg-fabric-primary text-white"
-                  : "border border-fabric-primary text-fabric-primary hover:bg-fabric-primary/10"
-              )}
+              className={navLinkClass(pathname === "/llm")}
             >
               LLM Tokens
             </Link>
@@ -69,13 +69,8 @@ export default function Header({ cmUserStatus }: HeaderProps) {
           {featureFlags.storage && (
             <Link
               href="/storage"
-              className={cn(
-                "px-3 py-1 text-sm rounded no-underline",
-                // Exact match: /storage/admin must not light up both links.
-                pathname === "/storage"
-                  ? "bg-fabric-primary text-white"
-                  : "border border-fabric-primary text-fabric-primary hover:bg-fabric-primary/10"
-              )}
+              // Exact match: /storage/admin must not light up both links.
+              className={navLinkClass(pathname === "/storage")}
             >
               Storage
             </Link>
@@ -83,12 +78,7 @@ export default function Header({ cmUserStatus }: HeaderProps) {
           {featureFlags.storage && isStorageOperator && (
             <Link
               href="/storage/admin"
-              className={cn(
-                "px-3 py-1 text-sm rounded no-underline",
-                pathname === "/storage/admin"
-                  ? "bg-fabric-primary text-white"
-                  : "border border-fabric-primary text-fabric-primary hover:bg-fabric-primary/10"
-              )}
+              className={navLinkClass(pathname === "/storage/admin")}
             >
               Storage Admin
             </Link>
@@ -100,14 +90,14 @@ export default function Header({ cmUserStatus }: HeaderProps) {
         {cmUserStatus === "active" ? (
           <button
             onClick={handleLogout}
-            className="px-3 py-1 text-sm border border-fabric-success text-fabric-success rounded hover:bg-fabric-success/10"
+            className="px-3 py-1.5 text-sm border border-fabric-success text-fabric-success rounded-md transition-colors hover:bg-fabric-success hover:text-white"
           >
             Log out
           </button>
         ) : (
           <button
             onClick={handleLogin}
-            className="px-3 py-1 text-sm border border-fabric-success text-fabric-success rounded hover:bg-fabric-success/10"
+            className="px-3 py-1.5 text-sm border border-fabric-primary text-fabric-primary rounded-md transition-colors hover:bg-fabric-primary hover:text-white"
           >
             Log in
           </button>

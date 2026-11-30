@@ -196,7 +196,10 @@ def cors_error(ex: Exception, log=None) -> JSONResponse:
         details = str(ex)
         code = ex.get_http_error_code()
         if log:
-            log.info(f"Returning {code} to caller: {details}")
+            # The message goes to the caller, who needs it. The log gets the
+            # status and the exception type only: these messages are built from
+            # request and config values, and log lines are shipped off the host.
+            log.info(f"Returning {code} to caller: {type(ex).__name__}")
         by_code = {400: cors_400, 401: cors_401, 403: cors_403, 404: cors_404}
         return by_code.get(code, cors_500)(details=details)
 

@@ -662,7 +662,7 @@ export default function LLMTokensPage() {
       <h3 className="text-xl font-semibold my-3">Your LLM Tokens</h3>
       <div className="mt-3">
         {listSuccess && keys.length > 0 ? (
-          <div className="rounded-md border overflow-auto">
+          <div className="rounded-xl border border-fabric-gray-200 bg-white shadow-fabric-card overflow-auto">
             <Table>
               <TableHeader>
                 <TableRow>
