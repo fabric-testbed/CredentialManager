@@ -199,7 +199,7 @@ function ExposeForm({
             {endpoints.map((e) => (
               <label
                 key={e.site}
-                className="flex cursor-pointer items-start gap-2 rounded border p-2 text-sm"
+                className="flex cursor-pointer items-start gap-2 border p-2 text-sm"
               >
                 <Checkbox
                   className="mt-0.5"

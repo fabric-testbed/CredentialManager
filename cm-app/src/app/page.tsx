@@ -21,7 +21,7 @@ export default function Home() {
         className="my-4"
         alt="FABRIC Logo"
       />
-      <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark rounded p-4 mb-4">
+      <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark p-4 mb-4">
         Please consult{" "}
         <a
           href="https://learn.fabric-testbed.net/knowledge-base/obtaining-and-using-fabric-api-tokens/"

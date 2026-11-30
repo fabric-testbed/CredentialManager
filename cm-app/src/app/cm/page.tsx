@@ -361,7 +361,7 @@ export default function CredentialManagerPage() {
       </Label>
       <select
         id={`project-select-${idSuffix}`}
-        className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         value={selectedProjectId}
         onChange={handleSelectProject}
       >
@@ -395,7 +395,7 @@ export default function CredentialManagerPage() {
           <Label htmlFor={`lifetime-unit-${isService ? "service" : "fabric"}`}>Unit</Label>
           <select
             id={`lifetime-unit-${isService ? "service" : "fabric"}`}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={selectLifetimeUnit}
             onChange={(e) => {
               const unit = e.target.value;
@@ -429,7 +429,7 @@ export default function CredentialManagerPage() {
           <Label htmlFor={`scope-${isService ? "service" : "fabric"}`}>Select Scope</Label>
           <select
             id={`scope-${isService ? "service" : "fabric"}`}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={selectedCreateScope}
             onChange={(e) => setSelectedCreateScope(e.target.value)}
           >
@@ -446,8 +446,8 @@ export default function CredentialManagerPage() {
             disabled={createSuccess || !isCommentValid}
             className={
               isService
-                ? "bg-blue-600 hover:bg-blue-700 text-white"
-                : "bg-fabric-success hover:bg-fabric-success/90 text-white"
+                ? "bg-fabric-blue hover:bg-fabric-navy text-white"
+                : "bg-fabric-success hover:bg-fabric-success-hover text-white"
             }
           >
             {isService ? "Create Service Token" : "Create Resource Token"}
@@ -494,7 +494,7 @@ export default function CredentialManagerPage() {
             )}
           </CardContent>
         </Card>
-        <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark rounded p-4 mb-2 mt-2 flex items-center justify-between">
+        <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 mb-2 mt-2 flex items-center justify-between">
           <span>
             If you need to use multiple tokens in parallel in e.g. separate
             API sessions, please log out and log back in to generate new
@@ -508,7 +508,7 @@ export default function CredentialManagerPage() {
               setCreateCopySuccess(false);
               setCreateTokenResult("");
             }}
-            className="border-fabric-success text-fabric-success hover:bg-fabric-success/10 ml-4 shrink-0"
+            className="border-fabric-success text-fabric-success hover:bg-fabric-success hover:text-white ml-4 shrink-0"
           >
             Create Another Token
           </Button>
@@ -520,7 +520,7 @@ export default function CredentialManagerPage() {
   const renderTokenList = () => (
     <div className="mt-3">
       {listSuccess && tokenList.length > 0 ? (
-        <div className="rounded-xl border border-fabric-gray-200 bg-white shadow-fabric-card overflow-auto">
+        <div className="border border-fabric-border bg-fabric-surface overflow-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -569,7 +569,7 @@ export default function CredentialManagerPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="border-fabric-danger text-fabric-danger hover:bg-fabric-danger/10"
+                            className="border-fabric-danger text-fabric-danger hover:bg-fabric-danger hover:text-white"
                           >
                             Revoke
                           </Button>
@@ -586,7 +586,7 @@ export default function CredentialManagerPage() {
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => handleRevokeToken(token.token_hash)}
-                              className="bg-destructive text-white hover:bg-destructive/90"
+                              className="bg-destructive text-white hover:bg-fabric-danger-hover"
                             >
                               Revoke
                             </AlertDialogAction>
@@ -601,7 +601,7 @@ export default function CredentialManagerPage() {
           </Table>
         </div>
       ) : (
-        <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark rounded p-4 my-2">
+        <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark p-4 my-2">
           No tokens available for the selected project.
         </div>
       )}
@@ -611,7 +611,7 @@ export default function CredentialManagerPage() {
   return (
     <div className="container mx-auto min-h-[80vh] mt-8 mb-8 px-4">
       {projects.length === 0 && (
-        <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark rounded p-4 mt-4">
+        <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 mt-4">
           <p className="mt-2">
             To manage tokens, you have to be in a project first:
           </p>
@@ -649,7 +649,7 @@ export default function CredentialManagerPage() {
 
       {projects.length > 0 && (
         <div>
-          <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark rounded p-4 mb-2">
+          <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark p-4 mb-2">
             Please consult{" "}
             <a
               href={externalLinks.learnArticleFabricTokens}
@@ -675,7 +675,7 @@ export default function CredentialManagerPage() {
             {/* FABRIC Tokens tab */}
             <TabsContent value="fabric">
               {fabricProjects.length === 0 ? (
-                <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark rounded p-4 my-2">
+                <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 my-2">
                   You don&apos;t have any resource projects. To create tokens for resource access and slice provisioning,{" "}
                   <a href={portalLink} target="_blank" rel="noreferrer" className="font-bold underline text-fabric-primary">
                     join or create a project on FABRIC Portal
@@ -687,7 +687,7 @@ export default function CredentialManagerPage() {
 
                   {/* FABRIC token info banner */}
                   <div
-                    className={`rounded p-4 my-2 text-fabric-dark ${
+                    className={`p-4 my-2 text-fabric-dark ${
                       isTokenHolder
                         ? "bg-fabric-success/10 border border-fabric-success/30"
                         : "bg-fabric-warning/10 border border-fabric-warning/30"
@@ -742,7 +742,7 @@ export default function CredentialManagerPage() {
             {/* Service Tokens tab */}
             <TabsContent value="service">
               {serviceProjects.length === 0 ? (
-                <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark rounded p-4 my-2">
+                <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 my-2">
                   You don&apos;t have any service projects. Contact your project lead to be added to a service project,
                   or visit the{" "}
                   <a href={portalLink} target="_blank" rel="noreferrer" className="font-bold underline text-fabric-primary">
@@ -755,13 +755,13 @@ export default function CredentialManagerPage() {
                   {renderProjectSelector(serviceProjects, "service")}
 
                   {/* Service token info banner */}
-                  <div className={`rounded p-4 my-2 text-fabric-dark ${
+                  <div className={`p-4 my-2 text-fabric-dark ${
                     isTokenHolder
-                      ? "bg-blue-50 border border-blue-300"
-                      : "bg-blue-50 border border-blue-300"
+                      ? "bg-fabric-blue-tint border border-fabric-blue-tint-border"
+                      : "bg-fabric-blue-tint border border-fabric-blue-tint-border"
                   }`}>
                     <div className="flex items-center gap-2 mb-1">
-                      <Badge className="bg-blue-600 text-white hover:bg-blue-600">Service Token</Badge>
+                      <Badge className="bg-fabric-blue text-white hover:bg-fabric-blue">Service Token</Badge>
                       <span className="font-semibold">Service project selected</span>
                     </div>
                     {!isTokenHolder ? (
@@ -869,7 +869,7 @@ export default function CredentialManagerPage() {
 
                 <Button
                   variant="outline"
-                  className="mt-3 border-fabric-primary text-fabric-primary hover:bg-fabric-primary/10"
+                  className="mt-3 border-fabric-primary text-fabric-primary hover:bg-fabric-primary hover:text-white"
                   onClick={handleValidateToken}
                   disabled={!validateTokenValue.trim()}
                 >

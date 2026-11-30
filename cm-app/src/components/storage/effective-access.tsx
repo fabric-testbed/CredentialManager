@@ -94,7 +94,7 @@ export function EffectiveAccess({
                 </div>
               </div>
               {showRaw && (
-                <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-xs">
+                <pre className="mt-2 overflow-x-auto bg-muted p-2 text-xs">
                   {row.grant.raw}
                 </pre>
               )}

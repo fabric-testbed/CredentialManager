@@ -524,7 +524,7 @@ export default function StoragePage() {
           text="Checking authentication..."
         />
         {cmUserStatus !== "" && (
-          <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark rounded p-4">
+          <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4">
             Please log in to access Storage management.
           </div>
         )}
@@ -552,7 +552,7 @@ export default function StoragePage() {
             <Label htmlFor="cluster">Cluster</Label>
             <select
               id="cluster"
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+              className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
               value={selectedCluster}
               onChange={(e) => setSelectedCluster(e.target.value)}
             >
@@ -625,7 +625,7 @@ export default function StoragePage() {
     <div className="container mx-auto min-h-[80vh] mt-8 mb-8 px-4">
       <h1 className="text-xl font-semibold text-fabric-dark mb-4">My Storage</h1>
       {isOperator && (
-        <div className="mb-4 rounded border border-fabric-primary/30 bg-fabric-primary/5 p-3 text-sm">
+        <div className="mb-4 border border-fabric-primary/30 bg-fabric-primary/5 p-3 text-sm">
           This page shows your own storage. To administer other people&apos;s, go
           to{" "}
           <a className="underline" href="/storage/admin">
@@ -738,7 +738,7 @@ export default function StoragePage() {
                               c.cluster === selectedCluster && c.volume === v.mountName
                           );
                       return (
-                      <div key={v.path} className="rounded border p-2">
+                      <div key={v.path} className="border p-2">
                         <div className="text-sm font-medium">
                           {v.label}
                           {v.wide && (
@@ -765,7 +765,7 @@ export default function StoragePage() {
                             </span>
                           )}
                         </div>
-                        <pre className="bg-muted p-3 rounded text-xs overflow-auto mt-1">
+                        <pre className="bg-muted p-3 text-xs overflow-auto mt-1">
 {`sudo mount -t ceph :${v.path} /mnt/${v.mountName} \\
   -o name=${bastionLogin},secretfile=/etc/ceph/${bastionLogin}.secret,fs=${v.fsname}`}
                         </pre>
@@ -795,7 +795,7 @@ export default function StoragePage() {
                 </div>
               </>
             ) : (
-              <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark rounded p-3 text-sm">
+              <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-3 text-sm">
                 No CephFS keyring found for your account on this cluster.
               </div>
             )}

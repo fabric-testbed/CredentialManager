@@ -691,7 +691,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
               <Label htmlFor="bucket-owner">Owner (existing S3 user)</Label>
               <select
                 id="bucket-owner"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
                 value={newOwner}
                 onChange={(e) => setNewOwner(e.target.value)}
               >
@@ -720,7 +720,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
               <Label htmlFor="bucket-versioning">Versioning</Label>
               <select
                 id="bucket-versioning"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
                 value={newVersioning}
                 onChange={(e) =>
                   setNewVersioning(e.target.value as "Disabled" | "Enabled")
@@ -879,7 +879,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
             <div>
               <Label>Endpoint</Label>
               <div className="flex gap-2 items-center">
-                <code className="text-xs bg-muted px-2 py-1 rounded flex-1 break-all">
+                <code className="text-xs bg-muted px-2 py-1 flex-1 break-all">
                   {endpoint || "No S3 endpoint advertised for this cluster"}
                 </code>
                 {endpoint && (
@@ -901,7 +901,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
                     <Label>Existing access keys</Label>
                     <ul className="text-xs font-mono space-y-1 mt-1">
                       {existingKeys.map((k) => (
-                        <li key={k.access_key} className="bg-muted px-2 py-1 rounded">
+                        <li key={k.access_key} className="bg-muted px-2 py-1 ">
                           {k.access_key}
                         </li>
                       ))}
@@ -942,7 +942,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
                   <div>
                     <Label>Access key</Label>
                     <div className="flex gap-2 items-center">
-                      <code className="text-xs bg-muted px-2 py-1 rounded flex-1 break-all">
+                      <code className="text-xs bg-muted px-2 py-1 flex-1 break-all">
                         {creds.access_key}
                       </code>
                       <Button
@@ -957,7 +957,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
                   <div>
                     <Label>Secret key</Label>
                     <div className="flex gap-2 items-center">
-                      <code className="text-xs bg-muted px-2 py-1 rounded flex-1 break-all">
+                      <code className="text-xs bg-muted px-2 py-1 flex-1 break-all">
                         {creds.secret_key}
                       </code>
                       <Button
@@ -987,7 +987,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
                         Copy
                       </Button>
                     </div>
-                    <pre className="text-xs bg-muted p-2 rounded overflow-x-auto whitespace-pre">
+                    <pre className="text-xs bg-muted p-2 overflow-x-auto whitespace-pre">
                       {s.body}
                     </pre>
                   </div>
@@ -1066,7 +1066,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
                 : "Every project member already has an S3 account on this cluster."}
             </p>
           ) : (
-            <div className="max-h-64 overflow-y-auto rounded border">
+            <div className="max-h-64 overflow-y-auto border">
               {provisionableMembers.map((m) => (
                 <label
                   key={m.uuid}
