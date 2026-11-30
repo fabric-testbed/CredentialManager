@@ -12,8 +12,8 @@ export default function Home() {
   }
 
   return (
-    <div className="container mx-auto flex flex-col items-center p-4 min-h-[80vh] mt-8 mb-8">
-      <h1 className="text-2xl font-bold">FABRIC Credential Manager</h1>
+    <div className="flex flex-col items-center py-10">
+      <h1>FABRIC Credential Manager</h1>
       <Image
         src="/fabric-brand.png"
         width={490}
@@ -21,13 +21,12 @@ export default function Home() {
         className="my-4"
         alt="FABRIC Logo"
       />
-      <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark p-4 mb-4">
+      <div className="bg-fabric-blue-tint border border-fabric-blue-tint-border text-fabric-ink-body p-4 mb-4">
         Please consult{" "}
         <a
           href="https://learn.fabric-testbed.net/knowledge-base/obtaining-and-using-fabric-api-tokens/"
           target="_blank"
           rel="noreferrer"
-          className="font-bold"
         >
           this guide
         </a>{" "}

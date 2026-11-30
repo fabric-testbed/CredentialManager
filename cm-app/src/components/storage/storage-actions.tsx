@@ -112,7 +112,7 @@ function CreateVolumeForm({
               </p>
             )}
             {clash && (
-              <p className="mt-1 text-xs text-amber-700">
+              <p className="mt-1 text-xs text-fabric-warning-fg">
                 A volume with this name already exists here. Creating it again
                 will resize the existing one rather than make a second.
               </p>
@@ -348,7 +348,7 @@ function CreateBucketForm({
               onChange={(e) => setBucket(e.target.value.toLowerCase())}
             />
             {bucket && !valid && (
-              <p className="mt-1 text-xs text-amber-700">
+              <p className="mt-1 text-xs text-fabric-warning-fg">
                 Lowercase letters, digits, dots and hyphens; 3–63 characters;
                 must start and end alphanumeric.
               </p>
@@ -370,7 +370,7 @@ function CreateBucketForm({
                 </SelectContent>
               </Select>
               {owners.length === 0 && (
-                <p className="mt-1 text-xs text-amber-700">
+                <p className="mt-1 text-xs text-fabric-warning-fg">
                   No member of this project has a storage account, so there is
                   nobody to own a bucket.
                 </p>

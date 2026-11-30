@@ -47,7 +47,7 @@ export function EffectiveAccess({
           {broad.length > 0 && (
             <>
               {" · "}
-              <span className="text-amber-700">
+              <span className="text-fabric-warning-fg">
                 {broad.length} reach more than one volume
               </span>
             </>
@@ -67,7 +67,7 @@ export function EffectiveAccess({
             <li
               key={`${row.entity}-${i}`}
               className={`rounded-md border p-2 text-sm ${
-                wide && !isService ? "border-amber-400 bg-amber-50" : "border-border"
+                wide && !isService ? "border-fabric-gold-tint-border bg-fabric-gold-tint" : "border-border"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -104,7 +104,7 @@ export function EffectiveAccess({
       </ul>
 
       {broad.some((r) => !serviceEntities.includes(r.login)) && (
-        <p className="text-xs text-amber-700">
+        <p className="text-xs text-fabric-warning-fg">
           A wide grant covers every volume in the group, including volumes
           created later. For a person that is almost always a mistake; for a
           service key such as the Globus DTN it is expected.

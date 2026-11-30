@@ -582,7 +582,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Buckets</CardTitle>
+          <CardTitle>Buckets</CardTitle>
           <CardDescription>
             Object data is transferred directly between your client and the Ceph
             RGW gateway; it does not pass through this portal.
@@ -691,7 +691,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
               <Label htmlFor="bucket-owner">Owner (existing S3 user)</Label>
               <select
                 id="bucket-owner"
-                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
+                className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
                 value={newOwner}
                 onChange={(e) => setNewOwner(e.target.value)}
               >
@@ -720,7 +720,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
               <Label htmlFor="bucket-versioning">Versioning</Label>
               <select
                 id="bucket-versioning"
-                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
+                className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
                 value={newVersioning}
                 onChange={(e) =>
                   setNewVersioning(e.target.value as "Disabled" | "Enabled")
@@ -1013,7 +1013,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
       {/* --- Provision S3 users from project members --- */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Create S3 Users</CardTitle>
+          <CardTitle>Create S3 Users</CardTitle>
           <CardDescription>
             An S3 user id is the member&apos;s bastion login, the same identity
             used for CephFS. Members who already have an account on{" "}
@@ -1093,7 +1093,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-base">
+              <CardTitle>
                 S3 Users on {cluster}
               </CardTitle>
               <CardDescription>

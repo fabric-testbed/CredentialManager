@@ -532,15 +532,20 @@ export default function StorageAdminPage() {
 
   if (!isOperator) {
     return (
-      <div className="p-6">
+      <div>
         <Alert>
           <AlertDescription>
-            Storage administration is limited to facility administrators and
-            owners of the storage service project. Your own storage is on the{" "}
-            <a className="underline" href="/storage">
-              Storage
-            </a>{" "}
-            page.
+            {/* One paragraph: the description lays its children out as a
+                grid, which put the link on a line of its own. */}
+            <p>
+              Storage administration is limited to facility administrators and
+              owners of the storage service project. Your own storage is on
+              the{" "}
+              <a className="underline" href="/storage">
+                Storage
+              </a>{" "}
+              page.
+            </p>
           </AlertDescription>
         </Alert>
       </div>
@@ -548,9 +553,9 @@ export default function StorageAdminPage() {
   }
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold text-fabric-dark">Storage administration</h1>
+        <h1 className="m-0">Storage administration</h1>
         <div className="flex items-center gap-2">
           <Select value={cluster} onValueChange={setCluster}>
             <SelectTrigger className="w-44">
@@ -584,7 +589,7 @@ export default function StorageAdminPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">1. Choose a principal</CardTitle>
+            <CardTitle>1. Choose a principal</CardTitle>
           </CardHeader>
           <CardContent>
             <PrincipalPicker
@@ -609,7 +614,7 @@ export default function StorageAdminPage() {
             <>
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">
+                  <CardTitle>
                     {principal.name}{" "}
                     <Badge variant="secondary" className="ml-1">
                       {principal.kind === "user" ? "person" : "project"}
@@ -848,7 +853,7 @@ export default function StorageAdminPage() {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm">Who can reach this storage</CardTitle>
+                  <CardTitle>Who can reach this storage</CardTitle>
                   {principal.kind === "user" && (
                     <Button size="sm" variant="outline" onClick={exportKeyring}>
                       <Download className="mr-1 h-3 w-3" /> Export keyring

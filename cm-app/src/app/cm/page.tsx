@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
+import { Plus } from "lucide-react";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -88,10 +89,10 @@ function getErrorMessage(error: unknown, fallbackMessage: string): string {
 
 function getTokenStateBg(state: string): string {
   if (state === "Revoked" || state === "Expired")
-    return "bg-fabric-danger text-white";
+    return "bg-fabric-danger-bg text-fabric-danger-fg";
   if (state === "Valid" || state === "Refreshed")
-    return "bg-fabric-success text-white";
-  return "bg-fabric-primary text-white";
+    return "bg-fabric-success-bg text-fabric-success-fg";
+  return "bg-fabric-info-bg text-fabric-info-fg";
 }
 
 function getTokenStateVariant(state: string) {
@@ -342,7 +343,7 @@ export default function CredentialManagerPage() {
 
   if (showFullPageSpinner) {
     return (
-      <div className="container mx-auto min-h-[80vh] mt-8 mb-8">
+      <div className="w-full">
         <SpinnerFullPage showSpinner text={spinnerMessage} />
       </div>
     );
@@ -350,18 +351,18 @@ export default function CredentialManagerPage() {
 
   const renderProjectSelector = (projectList: Project[], idSuffix: string) => (
     <div className="mb-4">
-      <Label htmlFor={`project-select-${idSuffix}`}>
+      <Label className="flex-wrap leading-snug" htmlFor={`project-select-${idSuffix}`}>
         Select Project
         <span className="ml-1 text-xs text-muted-foreground font-normal">
           (only active projects are shown — if your project is missing, verify it is active on{" "}
-          <a href={portalLink} target="_blank" rel="noreferrer" className="underline text-fabric-primary">
+          <a href={portalLink} target="_blank" rel="noreferrer" className="underline">
             FABRIC Portal
           </a>)
         </span>
       </Label>
       <select
         id={`project-select-${idSuffix}`}
-        className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         value={selectedProjectId}
         onChange={handleSelectProject}
       >
@@ -376,8 +377,8 @@ export default function CredentialManagerPage() {
 
   const renderTokenForm = (isService: boolean) => (
     <form onSubmit={handleCreateToken}>
-      <div className="grid grid-cols-12 gap-4 items-end">
-        <div className="col-span-2">
+      <div className="grid grid-cols-2 gap-3 items-end md:grid-cols-12 md:gap-4">
+        <div className="md:col-span-2">
           <Label htmlFor={`lifetime-${isService ? "service" : "fabric"}`}>Lifetime</Label>
           <Input
             id={`lifetime-${isService ? "service" : "fabric"}`}
@@ -391,11 +392,11 @@ export default function CredentialManagerPage() {
             }
           />
         </div>
-        <div className="col-span-2">
+        <div className="md:col-span-2">
           <Label htmlFor={`lifetime-unit-${isService ? "service" : "fabric"}`}>Unit</Label>
           <select
             id={`lifetime-unit-${isService ? "service" : "fabric"}`}
-            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={selectLifetimeUnit}
             onChange={(e) => {
               const unit = e.target.value;
@@ -409,10 +410,10 @@ export default function CredentialManagerPage() {
             <option value="weeks">Weeks</option>
           </select>
         </div>
-        <div className="col-span-3">
+        <div className="md:col-span-3">
           <Label htmlFor={`comment-${isService ? "service" : "fabric"}`}>
             Comment
-            <span className={`ml-1 text-xs ${isCommentValid ? "text-muted-foreground" : "text-fabric-danger"}`}>
+            <span className={`ml-1 text-xs ${isCommentValid ? "text-muted-foreground" : "text-fabric-danger-fg"}`}>
               ({tokenComment.length}/100, min 10)
             </span>
           </Label>
@@ -425,11 +426,11 @@ export default function CredentialManagerPage() {
             onChange={(e) => setTokenComment(e.target.value)}
           />
         </div>
-        <div className="col-span-3">
+        <div className="md:col-span-3">
           <Label htmlFor={`scope-${isService ? "service" : "fabric"}`}>Select Scope</Label>
           <select
             id={`scope-${isService ? "service" : "fabric"}`}
-            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={selectedCreateScope}
             onChange={(e) => setSelectedCreateScope(e.target.value)}
           >
@@ -444,12 +445,11 @@ export default function CredentialManagerPage() {
           <Button
             type="submit"
             disabled={createSuccess || !isCommentValid}
-            className={
-              isService
-                ? "bg-fabric-blue hover:bg-fabric-navy text-white"
-                : "bg-fabric-success hover:bg-fabric-success-hover text-white"
-            }
+            // The portal's action button: outlined, with an icon. Which kind
+            // of token it makes is said by the label and the banner above.
+            className="border border-fabric-blue bg-fabric-surface text-fabric-blue hover:bg-fabric-blue-tint hover:text-fabric-blue"
           >
+            <Plus aria-hidden="true" />
             {isService ? "Create Service Token" : "Create Resource Token"}
           </Button>
         </div>
@@ -467,7 +467,7 @@ export default function CredentialManagerPage() {
               variant="outline"
               size="sm"
               onClick={handleCopyToken}
-              className="border-fabric-primary text-fabric-primary"
+              className="border-fabric-primary text-fabric-blue"
             >
               Copy
             </Button>
@@ -475,7 +475,7 @@ export default function CredentialManagerPage() {
               variant="outline"
               size="sm"
               onClick={handleDownloadToken}
-              className="border-fabric-primary text-fabric-primary"
+              className="border-fabric-primary text-fabric-blue"
             >
               Download
             </Button>
@@ -488,13 +488,13 @@ export default function CredentialManagerPage() {
               readOnly
             />
             {createCopySuccess && (
-              <Alert className="bg-fabric-success/10 border-fabric-success/30 mt-2">
+              <Alert className="bg-fabric-success-bg border-fabric-success-tint-border mt-2">
                 <AlertDescription>Copied to clipboard successfully!</AlertDescription>
               </Alert>
             )}
           </CardContent>
         </Card>
-        <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 mb-2 mt-2 flex items-center justify-between">
+        <div className="bg-fabric-gold-tint border border-fabric-gold-tint-border text-fabric-ink-body p-4 mb-2 mt-2 flex items-center justify-between">
           <span>
             If you need to use multiple tokens in parallel in e.g. separate
             API sessions, please log out and log back in to generate new
@@ -508,7 +508,7 @@ export default function CredentialManagerPage() {
               setCreateCopySuccess(false);
               setCreateTokenResult("");
             }}
-            className="border-fabric-success text-fabric-success hover:bg-fabric-success hover:text-white ml-4 shrink-0"
+            className="border-fabric-success text-fabric-success-fg hover:bg-fabric-success hover:text-white ml-4 shrink-0"
           >
             Create Another Token
           </Button>
@@ -518,7 +518,8 @@ export default function CredentialManagerPage() {
   };
 
   const renderTokenList = () => (
-    <div className="mt-3">
+    <div className="mt-4">
+      <h2 className="section-title mb-2">Tokens for this project</h2>
       {listSuccess && tokenList.length > 0 ? (
         <div className="border border-fabric-border bg-fabric-surface overflow-auto">
           <Table>
@@ -540,11 +541,11 @@ export default function CredentialManagerPage() {
                     <button
                       type="button"
                       onClick={() => handleCopyHash(token.token_hash)}
-                      className="truncate block max-w-full font-mono text-xs text-left hover:text-fabric-primary cursor-pointer"
+                      className="truncate block max-w-full font-mono text-xs text-left hover:text-fabric-blue cursor-pointer"
                       title="Click to copy full hash"
                     >
                       {hashCopied === token.token_hash ? (
-                        <span className="text-fabric-success">Copied!</span>
+                        <span className="text-fabric-success-fg">Copied!</span>
                       ) : (
                         token.token_hash
                       )}
@@ -569,7 +570,7 @@ export default function CredentialManagerPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="border-fabric-danger text-fabric-danger hover:bg-fabric-danger hover:text-white"
+                            className="border-fabric-danger text-fabric-danger-fg hover:bg-fabric-danger hover:text-white"
                           >
                             Revoke
                           </Button>
@@ -601,7 +602,7 @@ export default function CredentialManagerPage() {
           </Table>
         </div>
       ) : (
-        <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark p-4 my-2">
+        <div className="bg-fabric-blue-tint border border-fabric-blue-tint-border text-fabric-ink-body p-4 my-2">
           No tokens available for the selected project.
         </div>
       )}
@@ -609,10 +610,11 @@ export default function CredentialManagerPage() {
   );
 
   return (
-    <div className="container mx-auto min-h-[80vh] mt-8 mb-8 px-4">
+    <div className="w-full">
+      <h1 className="mb-3">Manage Tokens</h1>
       {projects.length === 0 && (
-        <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 mt-4">
-          <p className="mt-2">
+        <div className="bg-fabric-gold-tint border border-fabric-gold-tint-border text-fabric-ink-body p-3.5">
+          <p>
             To manage tokens, you have to be in a project first:
           </p>
           <ul className="list-disc pl-6">
@@ -649,22 +651,17 @@ export default function CredentialManagerPage() {
 
       {projects.length > 0 && (
         <div>
-          <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark p-4 mb-2">
+          <div className="bg-fabric-blue-tint border border-fabric-blue-tint-border text-fabric-ink px-3.5 py-2.5 mb-3 text-xs">
             Please consult{" "}
             <a
               href={externalLinks.learnArticleFabricTokens}
               target="_blank"
               rel="noreferrer"
-              className="font-bold"
             >
               this guide
             </a>{" "}
             for obtaining and using FABRIC API tokens.
           </div>
-
-          <h3 className="text-xl font-semibold my-3">
-            Create and Manage Tokens
-          </h3>
 
           <Tabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList>
@@ -675,9 +672,9 @@ export default function CredentialManagerPage() {
             {/* FABRIC Tokens tab */}
             <TabsContent value="fabric">
               {fabricProjects.length === 0 ? (
-                <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 my-2">
+                <div className="bg-fabric-gold-tint border border-fabric-gold-tint-border text-fabric-ink-body p-4 my-2">
                   You don&apos;t have any resource projects. To create tokens for resource access and slice provisioning,{" "}
-                  <a href={portalLink} target="_blank" rel="noreferrer" className="font-bold underline text-fabric-primary">
+                  <a href={portalLink} target="_blank" rel="noreferrer" className="underline">
                     join or create a project on FABRIC Portal
                   </a>.
                 </div>
@@ -687,14 +684,14 @@ export default function CredentialManagerPage() {
 
                   {/* FABRIC token info banner */}
                   <div
-                    className={`p-4 my-2 text-fabric-dark ${
+                    className={`p-3.5 my-2 text-fabric-ink-body [&_a]:text-fabric-ink [&_a]:underline ${
                       isTokenHolder
-                        ? "bg-fabric-success/10 border border-fabric-success/30"
-                        : "bg-fabric-warning/10 border border-fabric-warning/30"
+                        ? "bg-fabric-success-bg border border-fabric-success-tint-border"
+                        : "bg-fabric-gold-tint border border-fabric-gold-tint-border"
                     }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      <Badge className="bg-fabric-success text-white hover:bg-fabric-success">Resource Token</Badge>
+                      <Badge className="bg-fabric-success-bg text-fabric-success-fg">Resource Token</Badge>
                       <span className="font-semibold">Resource project selected</span>
                     </div>
                     {!isTokenHolder ? (
@@ -705,7 +702,6 @@ export default function CredentialManagerPage() {
                           href={externalLinks.learnArticleLonglivedTokens}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-bold"
                         >
                           long-lived tokens
                         </a>{" "}
@@ -723,7 +719,6 @@ export default function CredentialManagerPage() {
                           href={externalLinks.learnArticleLonglivedTokens}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-bold"
                         >
                           long-lived tokens
                         </a>{" "}
@@ -742,10 +737,10 @@ export default function CredentialManagerPage() {
             {/* Service Tokens tab */}
             <TabsContent value="service">
               {serviceProjects.length === 0 ? (
-                <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 my-2">
+                <div className="bg-fabric-gold-tint border border-fabric-gold-tint-border text-fabric-ink-body p-4 my-2">
                   You don&apos;t have any service projects. Contact your project lead to be added to a service project,
                   or visit the{" "}
-                  <a href={portalLink} target="_blank" rel="noreferrer" className="font-bold underline text-fabric-primary">
+                  <a href={portalLink} target="_blank" rel="noreferrer" className="underline">
                     FABRIC Portal
                   </a>{" "}
                   for more information.
@@ -755,13 +750,13 @@ export default function CredentialManagerPage() {
                   {renderProjectSelector(serviceProjects, "service")}
 
                   {/* Service token info banner */}
-                  <div className={`p-4 my-2 text-fabric-dark ${
+                  <div className={`p-3.5 my-2 text-fabric-ink-body [&_a]:text-fabric-ink [&_a]:underline ${
                     isTokenHolder
                       ? "bg-fabric-blue-tint border border-fabric-blue-tint-border"
                       : "bg-fabric-blue-tint border border-fabric-blue-tint-border"
                   }`}>
                     <div className="flex items-center gap-2 mb-1">
-                      <Badge className="bg-fabric-blue text-white hover:bg-fabric-blue">Service Token</Badge>
+                      <Badge className="bg-fabric-info-bg text-fabric-info-fg">Service Token</Badge>
                       <span className="font-semibold">Service project selected</span>
                     </div>
                     {!isTokenHolder ? (
@@ -781,7 +776,6 @@ export default function CredentialManagerPage() {
                           href={externalLinks.learnArticleLonglivedTokens}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-bold"
                         >
                           long-lived tokens
                         </a>{" "}
@@ -804,7 +798,7 @@ export default function CredentialManagerPage() {
             <CollapsibleTrigger asChild>
               <button
                 type="button"
-                className="flex items-center gap-2 text-lg font-semibold cursor-pointer hover:text-fabric-primary transition-colors"
+                className="section-title flex items-center gap-2 cursor-pointer hover:text-fabric-blue transition-colors"
               >
                 <svg
                   className={`h-4 w-4 transition-transform ${advancedOpen ? "rotate-90" : ""}`}
@@ -823,7 +817,7 @@ export default function CredentialManagerPage() {
             </CollapsibleTrigger>
             <CollapsibleContent>
               <div className="mt-3">
-                <h4 className="text-base font-medium mb-2">Validate Identity Token</h4>
+                <h4 className="section-title mb-2">Validate Identity Token</h4>
                 <Card>
                   <CardHeader className="bg-muted/50 py-3 px-4">
                     Paste the token to validate:
@@ -844,7 +838,7 @@ export default function CredentialManagerPage() {
 
                 {validateSuccess && isTokenValid && (
                   <>
-                    <Alert className="bg-fabric-success/10 border-fabric-success/30 mt-2">
+                    <Alert className="bg-fabric-success-bg border-fabric-success-tint-border mt-2">
                       <AlertDescription>{tokenMsg}</AlertDescription>
                     </Alert>
                     <div className="mt-2">
@@ -869,7 +863,7 @@ export default function CredentialManagerPage() {
 
                 <Button
                   variant="outline"
-                  className="mt-3 border-fabric-primary text-fabric-primary hover:bg-fabric-primary hover:text-white"
+                  className="mt-3 border-fabric-primary text-fabric-blue hover:bg-fabric-primary hover:text-white"
                   onClick={handleValidateToken}
                   disabled={!validateTokenValue.trim()}
                 >

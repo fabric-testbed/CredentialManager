@@ -518,13 +518,13 @@ export default function StoragePage() {
   // Redirect if not active
   if (cmUserStatus !== "active") {
     return (
-      <div className="container mx-auto min-h-[80vh] mt-8 mb-8 px-4">
+      <div className="w-full">
         <SpinnerFullPage
           showSpinner={cmUserStatus === ""}
           text="Checking authentication..."
         />
         {cmUserStatus !== "" && (
-          <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4">
+          <div className="bg-fabric-gold-tint border border-fabric-gold-tint-border text-fabric-ink-body p-4">
             Please log in to access Storage management.
           </div>
         )}
@@ -534,7 +534,7 @@ export default function StoragePage() {
 
   if (!roleLoaded) {
     return (
-      <div className="container mx-auto min-h-[80vh] mt-8 mb-8 px-4">
+      <div className="w-full">
         <SpinnerFullPage showSpinner text="Loading user profile..." />
       </div>
     );
@@ -544,7 +544,7 @@ export default function StoragePage() {
   const clusterSelector = (
     <Card className="mb-4">
       <CardHeader>
-        <CardTitle className="text-sm font-medium">Settings</CardTitle>
+        <CardTitle>Settings</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-4">
@@ -552,7 +552,7 @@ export default function StoragePage() {
             <Label htmlFor="cluster">Cluster</Label>
             <select
               id="cluster"
-              className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
+              className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
               value={selectedCluster}
               onChange={(e) => setSelectedCluster(e.target.value)}
             >
@@ -622,8 +622,8 @@ export default function StoragePage() {
   })();
 
   return (
-    <div className="container mx-auto min-h-[80vh] mt-8 mb-8 px-4">
-      <h1 className="text-xl font-semibold text-fabric-dark mb-4">My Storage</h1>
+    <div className="w-full">
+      <h1 className="mb-3">My Storage</h1>
       {isOperator && (
         <div className="mb-4 border border-fabric-primary/30 bg-fabric-primary/5 p-3 text-sm">
           This page shows your own storage. To administer other people&apos;s, go
@@ -659,7 +659,7 @@ export default function StoragePage() {
         {/* CephFS Credentials */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">My CephFS Credentials</CardTitle>
+            <CardTitle>My CephFS Credentials</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="text-sm">
@@ -668,7 +668,7 @@ export default function StoragePage() {
             </div>
             <div className="text-sm">
               <span className="text-muted-foreground">Cluster: </span>
-              <Badge className="bg-fabric-success text-white">
+              <Badge className="bg-fabric-success-bg text-fabric-success-fg">
                 {selectedCluster}
               </Badge>
             </div>
@@ -742,7 +742,7 @@ export default function StoragePage() {
                         <div className="text-sm font-medium">
                           {v.label}
                           {v.wide && (
-                            <span className="ml-2 text-xs text-amber-700">
+                            <span className="ml-2 text-xs text-fabric-warning-fg">
                               (every volume in this group)
                             </span>
                           )}
@@ -795,7 +795,7 @@ export default function StoragePage() {
                 </div>
               </>
             ) : (
-              <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-3 text-sm">
+              <div className="bg-fabric-gold-tint border border-fabric-gold-tint-border text-fabric-ink-body p-3 text-sm">
                 No CephFS keyring found for your account on this cluster.
               </div>
             )}
