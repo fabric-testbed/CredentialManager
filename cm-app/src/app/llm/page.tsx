@@ -365,25 +365,24 @@ export default function LLMTokensPage() {
 
   if (showFullPageSpinner) {
     return (
-      <div className="container mx-auto min-h-[80vh] mt-8 mb-8">
+      <div className="w-full">
         <SpinnerFullPage showSpinner text={spinnerMessage} />
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto min-h-[80vh] mt-8 mb-8 px-4">
-      <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark p-4 mb-2 mt-4">
+    <div className="w-full">
+      <h1 className="mb-3">LLM Tokens</h1>
+      <div className="bg-fabric-blue-tint border border-fabric-blue-tint-border text-fabric-ink px-3.5 py-2.5 mb-3 text-xs">
         Manage your LLM tokens for accessing FABRIC AI services. You must be a
         member of the <strong>{getLlmProjectName()}</strong> project to create tokens.
       </div>
 
-      <h3 className="text-xl font-semibold my-3">Create LLM Token</h3>
-
       {/* Row 1: Name, Comment, Duration */}
-      <div className="grid grid-cols-12 gap-4 items-end">
-        <div className="col-span-4">
-          <Label htmlFor="key-name">Key Name <span className="text-fabric-danger">*</span></Label>
+      <div className="grid grid-cols-2 gap-3 items-end md:grid-cols-12 md:gap-4">
+        <div className="md:col-span-4">
+          <Label htmlFor="key-name">Key Name <span className="text-fabric-danger-fg">*</span></Label>
           <Input
             id="key-name"
             type="text"
@@ -393,7 +392,7 @@ export default function LLMTokensPage() {
             required
           />
         </div>
-        <div className="col-span-4">
+        <div className="md:col-span-4">
           <Label htmlFor="key-comment">Comment (optional)</Label>
           <Input
             id="key-comment"
@@ -403,11 +402,11 @@ export default function LLMTokensPage() {
             onChange={(e) => setKeyComment(e.target.value)}
           />
         </div>
-        <div className="col-span-2">
+        <div className="md:col-span-2">
           <Label htmlFor="key-duration">Duration (days)</Label>
           <select
             id="key-duration"
-            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={keyDuration}
             onChange={(e) => setKeyDuration(parseInt(e.target.value))}
           >
@@ -420,14 +419,14 @@ export default function LLMTokensPage() {
       </div>
 
       {/* Row 2: Models selector + Create button */}
-      <div className="grid grid-cols-12 gap-4 items-end mt-3">
-        <div className="col-span-8">
+      <div className="grid grid-cols-2 gap-3 items-end md:grid-cols-12 md:gap-4 mt-3">
+        <div className="col-span-2 md:col-span-8">
           <Label>Models</Label>
           <div className="relative">
             <button
               type="button"
               onClick={() => setModelsOpen((prev) => !prev)}
-              className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <span className={selectedModels.length === 0 ? "text-muted-foreground" : ""}>
                 {modelsLabel}
@@ -477,11 +476,11 @@ export default function LLMTokensPage() {
             )}
           </div>
         </div>
-        <div className="col-span-4 flex justify-end">
+        <div className="col-span-2 md:col-span-4 flex justify-end">
           <Button
             disabled={createSuccess || !keyName.trim() || selectedModels.length === 0}
             onClick={handleCreateKey}
-            className="bg-fabric-success hover:bg-fabric-success-hover text-white"
+            className="border border-fabric-blue bg-fabric-surface text-fabric-blue hover:bg-fabric-blue-tint hover:text-fabric-blue"
           >
             Create Token
           </Button>
@@ -510,7 +509,7 @@ export default function LLMTokensPage() {
                     variant="outline"
                     size="sm"
                     onClick={handleCopyApiKey}
-                    className="border-fabric-primary text-fabric-primary"
+                    className="border-fabric-primary text-fabric-blue"
                   >
                     Copy API Key
                   </Button>
@@ -525,7 +524,7 @@ export default function LLMTokensPage() {
                 </CardContent>
               </Card>
               {createCopySuccess && (
-                <Alert className="bg-fabric-success/10 border-fabric-success/30 mt-2">
+                <Alert className="bg-fabric-success-bg border-fabric-success-tint-border mt-2">
                   <AlertDescription>API key copied to clipboard!</AlertDescription>
                 </Alert>
               )}
@@ -540,7 +539,7 @@ export default function LLMTokensPage() {
                         variant="outline"
                         size="sm"
                         onClick={handleCopyChatboxConfig}
-                        className="border-fabric-primary text-fabric-primary"
+                        className="border-fabric-primary text-fabric-blue"
                       >
                         Copy Config
                       </Button>
@@ -564,19 +563,19 @@ export default function LLMTokensPage() {
                     </CardContent>
                   </Card>
                   {chatboxCopySuccess && (
-                    <Alert className="bg-fabric-success/10 border-fabric-success/30 mt-2">
+                    <Alert className="bg-fabric-success-bg border-fabric-success-tint-border mt-2">
                       <AlertDescription>
                         Chatbox config copied to clipboard!
                       </AlertDescription>
                     </Alert>
                   )}
-                  <div className="bg-fabric-info/10 border border-fabric-info/30 text-fabric-dark p-4 mb-2 mt-2">
+                  <div className="bg-fabric-blue-tint border border-fabric-blue-tint-border text-fabric-ink-body p-4 mb-2 mt-2">
                     Import this configuration into{" "}
                     <a
                       href={externalLinks.chatbox}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-fabric-primary underline"
+                      className="text-fabric-blue underline"
                     >
                       Chatbox
                     </a>{" "}
@@ -595,7 +594,7 @@ export default function LLMTokensPage() {
                         variant="outline"
                         size="sm"
                         onClick={handleCopyClaudeCodeConfig}
-                        className="border-fabric-primary text-fabric-primary"
+                        className="border-fabric-primary text-fabric-blue"
                       >
                         Copy Config
                       </Button>
@@ -619,13 +618,13 @@ export default function LLMTokensPage() {
                     </CardContent>
                   </Card>
                   {claudeCodeCopySuccess && (
-                    <Alert className="bg-fabric-success/10 border-fabric-success/30 mt-2">
+                    <Alert className="bg-fabric-success-bg border-fabric-success-tint-border mt-2">
                       <AlertDescription>
                         Claude Code config copied to clipboard!
                       </AlertDescription>
                     </Alert>
                   )}
-                  <div className="bg-fabric-info/10 border border-fabric-info/30 text-fabric-dark p-4 mb-2 mt-2">
+                  <div className="bg-fabric-blue-tint border border-fabric-blue-tint-border text-fabric-ink-body p-4 mb-2 mt-2">
                     Save this to <code className="bg-muted px-1 ">~/.claude/fabric-settings.json</code> and
                     run <code className="bg-muted px-1 ">claude --settings ~/.claude/fabric-settings.json</code> to
                     use FABRIC AI services with{" "}
@@ -633,7 +632,7 @@ export default function LLMTokensPage() {
                       href={externalLinks.claudeCode}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-fabric-primary underline"
+                      className="text-fabric-blue underline"
                     >
                       Claude Code
                     </a>
@@ -644,13 +643,13 @@ export default function LLMTokensPage() {
             </TabsContent>
           </Tabs>
 
-          <div className="bg-fabric-warning/10 border border-fabric-warning/30 text-fabric-dark p-4 mb-2 mt-2 flex items-center justify-between">
+          <div className="bg-fabric-gold-tint border border-fabric-gold-tint-border text-fabric-ink-body p-4 mb-2 mt-2 flex items-center justify-between">
             <span>Save this API key now. It will not be shown again.</span>
             <Button
               variant="outline"
               size="sm"
               onClick={resetCreateForm}
-              className="border-fabric-success text-fabric-success hover:bg-fabric-success hover:text-white ml-4 shrink-0"
+              className="border-fabric-success text-fabric-success-fg hover:bg-fabric-success hover:text-white ml-4 shrink-0"
             >
               Create Another Token
             </Button>
@@ -659,7 +658,7 @@ export default function LLMTokensPage() {
       )}
 
       {/* Keys list */}
-      <h3 className="text-xl font-semibold my-3">Your LLM Tokens</h3>
+      <h2 className="section-title mt-4 mb-2">Your LLM Tokens</h2>
       <div className="mt-3">
         {listSuccess && keys.length > 0 ? (
           <div className="border border-fabric-border bg-fabric-surface overflow-auto">
@@ -712,7 +711,7 @@ export default function LLMTokensPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="border-fabric-danger text-fabric-danger hover:bg-fabric-danger hover:text-white"
+                            className="border-fabric-danger text-fabric-danger-fg hover:bg-fabric-danger hover:text-white"
                           >
                             Delete
                           </Button>
@@ -746,7 +745,7 @@ export default function LLMTokensPage() {
             </Table>
           </div>
         ) : (
-          <div className="bg-fabric-primary/10 border border-fabric-primary/30 text-fabric-dark p-4 my-2">
+          <div className="bg-fabric-blue-tint border border-fabric-blue-tint-border text-fabric-ink-body p-4 my-2">
             No LLM tokens found.
           </div>
         )}

@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "./shadcn-tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -49,92 +49,169 @@
   --radius-4xl: 0px;
 
   /* FABRIC Portal 2.0 design tokens - kept in step with the portal
-     (fabric-portal styles/custom.scss, light theme), so this app and the
-     portal read as one site. */
+     (fabric-portal styles/custom.scss), so this app and the portal read as
+     one site. */
+
+  /* Brand colours. Fixed: the same in light and dark. */
   --color-fabric-navy: #1b3a5c;
-  --color-fabric-blue: #1a73b5;
   --color-fabric-teal: #2196c9;
   --color-fabric-sky: #5bc4e5;
   --color-fabric-yellow: #f5c518;
   --color-fabric-yellow-dark: #d4a800;
 
-  --color-fabric-ink: #1b3a5c;
-  --color-fabric-ink-body: #2d3540;
-  --color-fabric-muted: #5a6370;
-  --color-fabric-faint: #9ba3ae;
-  --color-fabric-page-bg: #f5f7fa;
-  --color-fabric-surface: #ffffff;
-  --color-fabric-surface-alt: #f7f9fb;
-  --color-fabric-border: #e2e6ea;
-  --color-fabric-border-soft: #f0f2f5;
-  --color-fabric-border-strong: #d5dce4;
-  --color-fabric-blue-tint: #eaf4fb;
-  --color-fabric-blue-tint-border: #cfe4f5;
-  --color-fabric-gold-tint: #fdf6dc;
-  --color-fabric-gold-tint-border: #f0d67a;
-  --color-fabric-danger-tint: #fbedec;
-  --color-fabric-danger-tint-border: #e8b4b1;
-
-  /* Names the pages already use, mapped onto the tokens above. */
-  /* Fills that carry white text, and coloured text on white, use the darker
-     portal shades so both meet WCAG AA (4.5:1). Teal, the bright green and
-     the bright red do not at these sizes. */
+  /* Fills that carry white text. Fixed, and chosen so the white text meets
+     WCAG AA (4.5:1); hover darkens, never lightens. Use these for
+     backgrounds and borders only - coloured TEXT uses the themed tokens
+     below, which lighten in dark mode. */
   --color-fabric-primary: #1a73b5;
-  --color-fabric-primary-dark: #1b3a5c;
-  --color-fabric-primary-light: #5bc4e5;
-  --color-fabric-success: #1e7a45;
-  --color-fabric-danger: #a0322c;
-  --color-fabric-warning: #f5c518;
-  --color-fabric-warning-dark: #d4a800;
-  --color-fabric-info: #1a73b5;
-  /* Hover fills darken, never lighten, so white text keeps its contrast. */
   --color-fabric-primary-hover: #165f9a;
+  --color-fabric-success: #1e7a45;
   --color-fabric-success-hover: #17603a;
+  --color-fabric-danger: #a0322c;
   --color-fabric-danger-hover: #862a25;
-  --color-fabric-dark: #1b3a5c;
-  --color-fabric-secondary: #5a6370;
-  --color-fabric-bg-light: #f5f7fa;
-  --color-fabric-light: #eaf4fb;
-  --color-fabric-gray-100: #f0f2f5;
-  --color-fabric-gray-200: #e2e6ea;
-  --color-fabric-gray-400: #9ba3ae;
-  --color-fabric-gray-600: #5a6370;
-  --color-fabric-gray-800: #2d3540;
+  --color-fabric-warning: #f5c518;
+
+  /* Themed tokens: light values in :root, dark values in .dark. */
+  --color-fabric-ink: var(--fp-ink);
+  --color-fabric-ink-body: var(--fp-ink-body);
+  --color-fabric-muted: var(--fp-muted);
+  --color-fabric-faint: var(--fp-faint);
+  --color-fabric-blue: var(--fp-blue);
+  --color-fabric-page-bg: var(--fp-page-bg);
+  --color-fabric-surface: var(--fp-surface);
+  --color-fabric-surface-alt: var(--fp-surface-alt);
+  --color-fabric-surface-tint: var(--fp-surface-tint);
+  --color-fabric-border: var(--fp-border);
+  --color-fabric-border-soft: var(--fp-border-soft);
+  --color-fabric-border-strong: var(--fp-border-strong);
+  --color-fabric-success-fg: var(--fp-status-success-fg);
+  --color-fabric-success-bg: var(--fp-status-success-bg);
+  --color-fabric-info-fg: var(--fp-status-info-fg);
+  --color-fabric-info-bg: var(--fp-status-info-bg);
+  --color-fabric-warning-fg: var(--fp-status-warning-fg);
+  --color-fabric-warning-bg: var(--fp-status-warning-bg);
+  --color-fabric-danger-fg: var(--fp-status-error-fg);
+  --color-fabric-danger-bg: var(--fp-status-error-bg);
+  --color-fabric-neutral-fg: var(--fp-status-neutral-fg);
+  --color-fabric-neutral-bg: var(--fp-status-neutral-bg);
+  --color-fabric-blue-tint: var(--fp-blue-tint-fill);
+  --color-fabric-blue-tint-border: var(--fp-blue-tint-border);
+  --color-fabric-gold-tint: var(--fp-gold-tint-fill);
+  --color-fabric-gold-tint-border: var(--fp-gold-tint-border);
+  --color-fabric-danger-tint: var(--fp-danger-tint-fill);
+  --color-fabric-danger-tint-border: var(--fp-danger-tint-border);
+  --color-fabric-success-tint-border: var(--fp-success-tint-border);
 }
 
 :root {
+  --fp-ink: #1b3a5c;
+  --fp-ink-body: #2d3540;
+  --fp-muted: #5a6370;
+  --fp-faint: #9ba3ae;
+  --fp-blue: #1a73b5;
+  --fp-page-bg: #f5f7fa;
+  --fp-surface: #ffffff;
+  --fp-surface-alt: #f7f9fb;
+  --fp-surface-tint: #f7fafd;
+  --fp-border: #e2e6ea;
+  --fp-border-soft: #f0f2f5;
+  --fp-border-strong: #d5dce4;
+  --fp-status-success-fg: #1e7a45;
+  --fp-status-success-bg: #e7f4ec;
+  --fp-status-info-fg: #155c8a;
+  --fp-status-info-bg: #eaf4fb;
+  --fp-status-warning-fg: #8a6d00;
+  --fp-status-warning-bg: #fdf6dc;
+  --fp-status-error-fg: #a0322c;
+  --fp-status-error-bg: #fbedec;
+  --fp-status-neutral-fg: #3f4a57;
+  --fp-status-neutral-bg: #f0f2f5;
+  --fp-blue-tint-fill: #eaf4fb;
+  --fp-blue-tint-border: #cfe4f5;
+  --fp-gold-tint-fill: #fdf6dc;
+  --fp-gold-tint-border: #f0d67a;
+  --fp-danger-tint-fill: #fbedec;
+  --fp-danger-tint-border: #e8b4b1;
+  --fp-success-tint-border: #b9dcc6;
+
   --radius: 0px;
-  --background: #f5f7fa;
-  --foreground: #2d3540;
-  --card: #ffffff;
-  --card-foreground: #2d3540;
-  --popover: #ffffff;
-  --popover-foreground: #2d3540;
+  --background: var(--fp-page-bg);
+  --foreground: var(--fp-ink-body);
+  --card: var(--fp-surface);
+  --card-foreground: var(--fp-ink-body);
+  --popover: var(--fp-surface);
+  --popover-foreground: var(--fp-ink-body);
   --primary: #1a73b5;
   --primary-foreground: #ffffff;
-  --secondary: #f0f2f5;
-  --secondary-foreground: #1b3a5c;
-  --muted: #f0f2f5;
-  --muted-foreground: #5a6370;
-  --accent: #eaf4fb;
-  --accent-foreground: #1b3a5c;
+  --secondary: var(--fp-border-soft);
+  --secondary-foreground: var(--fp-ink);
+  --muted: var(--fp-border-soft);
+  --muted-foreground: var(--fp-muted);
+  --accent: var(--fp-blue-tint-fill);
+  --accent-foreground: var(--fp-ink);
   --destructive: #a0322c;
-  --border: #e2e6ea;
-  --input: #d5dce4;
+  --border: var(--fp-border);
+  --input: var(--fp-border-strong);
   --ring: #2196c9;
   --chart-1: #2196c9;
   --chart-2: #1e7a45;
   --chart-3: #1a73b5;
   --chart-4: #f5c518;
   --chart-5: #1b3a5c;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #2d3540;
+  --sidebar: var(--fp-surface);
+  --sidebar-foreground: var(--fp-ink-body);
   --sidebar-primary: #1b3a5c;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eaf4fb;
-  --sidebar-accent-foreground: #1b3a5c;
-  --sidebar-border: #e2e6ea;
+  --sidebar-accent: var(--fp-blue-tint-fill);
+  --sidebar-accent-foreground: var(--fp-ink);
+  --sidebar-border: var(--fp-border);
   --sidebar-ring: #2196c9;
+  color-scheme: light;
+}
+
+/* Navy-tinted dark palette, as in the portal. Text pairs meet WCAG AA on
+   surface and page-bg. */
+.dark {
+  --fp-ink: #e6edf5;
+  --fp-ink-body: #c9d3de;
+  --fp-muted: #97a4b2;
+  --fp-faint: #6f7d8c;
+  --fp-blue: #5bb8e6;
+  --fp-page-bg: #0f1722;
+  --fp-surface: #16202c;
+  --fp-surface-alt: #1b2633;
+  --fp-surface-tint: #1a2735;
+  --fp-border: #2a3746;
+  --fp-border-soft: #222e3b;
+  --fp-border-strong: #36475a;
+  --fp-status-success-fg: #6cd39a;
+  --fp-status-success-bg: #133022;
+  --fp-status-info-fg: #7cc4ee;
+  --fp-status-info-bg: #12283a;
+  --fp-status-warning-fg: #e9c44a;
+  --fp-status-warning-bg: #2e2710;
+  --fp-status-error-fg: #f2958f;
+  --fp-status-error-bg: #3a1a19;
+  --fp-status-neutral-fg: #b8c2cd;
+  --fp-status-neutral-bg: #222e3b;
+  --fp-blue-tint-fill: #12283a;
+  --fp-blue-tint-border: #24496a;
+  --fp-gold-tint-fill: #2e2710;
+  --fp-gold-tint-border: #6b5a1a;
+  --fp-danger-tint-fill: #3a1a19;
+  --fp-danger-tint-border: #6e2e2b;
+  --fp-success-tint-border: #1f5137;
+  color-scheme: dark;
+}
+
+/* The portal's section heading: small, uppercase, tracked. */
+@utility section-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--fp-ink);
 }
 
 @layer base {
@@ -153,7 +230,7 @@
   h4,
   h5,
   h6 {
-    color: var(--color-fabric-ink);
+    color: var(--fp-ink);
     line-height: 1.2;
   }
   h1 {
@@ -166,21 +243,21 @@
   }
   p {
     text-align: left;
-    color: var(--color-fabric-ink-body);
+    color: var(--fp-ink-body);
   }
   a {
-    color: var(--color-fabric-blue);
+    color: var(--fp-blue);
     text-decoration: none;
   }
   a:hover {
-    color: var(--color-fabric-ink);
+    color: var(--fp-ink);
     text-decoration: underline;
   }
   /* Form controls sit on the surface colour, not the gray page. */
   input,
   select,
   textarea {
-    background-color: var(--color-fabric-surface);
+    background-color: var(--fp-surface);
   }
   /* Keyboard focus only, as on the portal; mouse focus stays clean. */
   a:focus-visible {

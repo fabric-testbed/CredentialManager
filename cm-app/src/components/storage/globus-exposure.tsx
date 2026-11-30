@@ -109,7 +109,7 @@ export function ExposureStatus({
           {/* The reason, not just the fact. A row that only says "failed"
               sends the operator to a log they may not have. */}
           {e.detail && (
-            <div className="text-xs text-amber-700">{e.detail}</div>
+            <div className="text-xs text-fabric-warning-fg">{e.detail}</div>
           )}
           {needsDtnGrant(e) && onGrantDtn && (
             <Button

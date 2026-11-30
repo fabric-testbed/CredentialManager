@@ -79,7 +79,7 @@ export default function SessionTimeoutModal({
         </DialogHeader>
         <p>
           The current session is about to expire in{" "}
-          <span className="text-fabric-danger font-bold">
+          <span className="text-fabric-danger-fg font-bold">
             {parseTimeStr(minutes, seconds)}
           </span>
           . Please save your work to prevent loss of data.
