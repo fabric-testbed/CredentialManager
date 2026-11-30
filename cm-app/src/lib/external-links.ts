@@ -2,6 +2,7 @@ export const externalLinks = {
   portalLinkAlpha: "https://alpha-4.fabric-testbed.net/",
   portalLinkBeta: "https://beta-4.fabric-testbed.net/",
   portalLinkProduction: "https://portal.fabric-testbed.net/",
+  knowledgeBase: "https://learn.fabric-testbed.net/",
   learnArticleFabricTokens:
     "https://learn.fabric-testbed.net/knowledge-base/obtaining-and-using-fabric-api-tokens/",
   learnArticleStarterQuestions:

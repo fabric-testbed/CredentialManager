@@ -4,7 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { featureFlags } from "@/lib/config";
+import { useSyncExternalStore } from "react";
+import { ExternalLink } from "lucide-react";
+import { featureFlags, getEnvironment, type Environment } from "@/lib/config";
+import { externalLinks, portalLinkMap } from "@/lib/external-links";
 import { useStorageOperator } from "@/hooks/use-storage-operator";
 
 // Portal 2.0 top bar link: small white text on the navy bar, with a faint
@@ -17,6 +20,12 @@ const navLinkClass = (active: boolean) =>
     active && "bg-white/[0.12] shadow-[inset_0_-2px_0_var(--color-fabric-yellow)]"
   );
 
+// The environment comes from the address bar, which the server render cannot
+// see. Reading it this way gives the prerendered page the production links
+// and swaps in the right ones after hydration, without a mismatch.
+const subscribeNever = () => () => {};
+const serverEnvironment = (): Environment => "production";
+
 const topbarButtonClass =
   "px-3 py-1 text-xs whitespace-nowrap text-white/90 border border-white/30 cursor-pointer transition-colors hover:bg-white/10";
 
@@ -27,6 +36,19 @@ interface HeaderProps {
 export default function Header({ cmUserStatus }: HeaderProps) {
   const pathname = usePathname();
   const isStorageOperator = useStorageOperator(cmUserStatus === "active");
+  const environment = useSyncExternalStore(
+    subscribeNever,
+    getEnvironment,
+    serverEnvironment
+  );
+  const portalLink = portalLinkMap[environment];
+  // The rest of FABRIC, as in the portal's own top bar. Shown whether or not
+  // the user is logged in: these are where someone who cannot log in goes.
+  const fabricLinks = [
+    { name: "FABRIC Portal", href: portalLink },
+    { name: "Knowledge Base", href: externalLinks.knowledgeBase },
+    { name: "Contact Us", href: `${portalLink}help` },
+  ];
 
   const handleLogin = () => {
     sessionStorage.removeItem("cmUserStatus");
@@ -43,7 +65,7 @@ export default function Header({ cmUserStatus }: HeaderProps) {
     <nav className="sticky top-0 z-50 flex items-center gap-1 h-[52px] min-h-[52px] shrink-0 px-3.5 bg-fabric-navy">
       <Link
         href="/"
-        className="flex items-center gap-2 mr-2 no-underline hover:no-underline"
+        className="flex items-center gap-2 mr-2 shrink-0 no-underline hover:no-underline"
       >
         <Image
           src="/fabric-logo-light-horizontal.png"
@@ -52,7 +74,7 @@ export default function Header({ cmUserStatus }: HeaderProps) {
           alt="FABRIC"
           priority
         />
-        <span className="text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-fabric-sky border border-fabric-sky/45 px-1.5 py-px">
+        <span className="hidden lg:inline text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-fabric-sky border border-fabric-sky/45 px-1.5 py-px">
           CREDENTIAL MANAGER
         </span>
       </Link>
@@ -93,7 +115,31 @@ export default function Header({ cmUserStatus }: HeaderProps) {
         </div>
       )}
 
-      <div className="ml-auto">
+      {/* With all four of this app's pages showing, the bar needs about
+          1130px to fit these as well, so they appear from xl (1280px) up.
+          Narrower than that the bar keeps only this app's own pages. */}
+      <div className="hidden xl:flex flex-row items-center gap-1">
+        {cmUserStatus === "active" && (
+          <span
+            aria-hidden="true"
+            className="mx-1.5 h-4 w-px bg-white/25"
+          />
+        )}
+        {fabricLinks.map((link) => (
+          <a
+            key={link.name}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(navLinkClass(false), "inline-flex items-center gap-1")}
+          >
+            {link.name}
+            <ExternalLink size={11} aria-hidden="true" />
+          </a>
+        ))}
+      </div>
+
+      <div className="ml-auto shrink-0">
         {cmUserStatus === "active" ? (
           <button onClick={handleLogout} className={topbarButtonClass}>
             Log out
