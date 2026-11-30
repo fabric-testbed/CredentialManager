@@ -319,3 +319,19 @@
 - **Files created**: tests/test_cli_params_store.py
 - **Files modified**: cm-app/package.json, cm-app/package-lock.json, cm-app/src/app/globals.css, cm-app/src/app/layout.tsx, cm-app/src/app/cm/page.tsx, cm-app/src/app/llm/page.tsx, cm-app/src/components/{header,footer,spinner-full-page}.tsx, cm-app/src/components/ui/{card,table}.tsx, fabric_cm/credmgr/swagger_server/response/{cors_response,tokens_controller}.py
 - **Key decisions / milestones**: Work is on a new branch feat/portal-theme-security-fixes off origin/master, uncommitted. CLI create params moved from the cookie to an in-process store keyed by a random handle. eslint-config-next left at 16.3.6 because 16.4.5 pulls a react-hooks plugin that adds 7 lint errors in untouched files.
+
+## Session: 2026-11-30 15:35
+
+- **Project**: CredentialManager (/Users/kthare10/claude-cf/CredentialManager)
+- **Task summary**: Committed and pushed the theme and security work as PR #120, then deployed merged master (26d8927) to the production VM cm.fabric-testbed.net.
+- **Workflow stage**: deployment
+- **Prompts**: 3 (continuation of the 14:58 session)
+- **Tool calls**: about 20 (not counted exactly)
+- **Agent tasks**: 0
+- **Models used**: Fable 5.2
+- **Estimated cost (USD)**: not available in session
+- **Input tokens**: not available in session
+- **Output tokens**: not available in session
+- **Files created**: none
+- **Files modified**: tokens_controller.py and tests/test_cli_params_store.py (retry fix before commit), cc-usage-log.md
+- **Key decisions / milestones**: Rebuilt credmgr and cm-app on the VM and recreated only those two containers. Previous images kept as fabrictestbed/credmgr:rollback-20261130 and fabrictestbed/cm-app:rollback-20261130. nginx was already on 1.31.10 and was not restarted.

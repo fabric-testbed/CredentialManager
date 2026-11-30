@@ -7,15 +7,18 @@ import { cn } from "@/lib/utils";
 import { featureFlags } from "@/lib/config";
 import { useStorageOperator } from "@/hooks/use-storage-operator";
 
-// The portal's nav link: quiet gray text, and a yellow rule under the page
-// you are on (and under whatever you hover).
+// Portal 2.0 top bar link: small white text on the navy bar, with a faint
+// fill on hover. The portal has no "current page" state because its page
+// navigation lives in a side rail; here the bar is the navigation, so the
+// current page keeps the fill and gains the brand yellow rule.
 const navLinkClass = (active: boolean) =>
   cn(
-    "px-2 py-3 text-[15px] no-underline hover:no-underline border-b-[3px] transition-colors",
-    active
-      ? "border-fabric-warning text-fabric-gray-600"
-      : "border-transparent text-fabric-gray-800 hover:border-fabric-warning hover:text-fabric-gray-600"
+    "px-2 py-1.5 text-xs whitespace-nowrap text-white no-underline hover:text-white hover:no-underline hover:bg-white/[0.08]",
+    active && "bg-white/[0.12] shadow-[inset_0_-2px_0_var(--color-fabric-yellow)]"
   );
+
+const topbarButtonClass =
+  "px-3 py-1 text-xs whitespace-nowrap text-white/90 border border-white/30 cursor-pointer transition-colors hover:bg-white/10";
 
 interface HeaderProps {
   cmUserStatus: string;
@@ -37,21 +40,25 @@ export default function Header({ cmUserStatus }: HeaderProps) {
   };
 
   return (
-    <nav className="sticky top-0 z-50 flex items-center justify-between px-2 bg-fabric-bg-light text-[15px]">
-      <Link href="/" className="flex items-center gap-2 py-2 no-underline hover:no-underline">
+    <nav className="sticky top-0 z-50 flex items-center gap-1 h-[52px] min-h-[52px] shrink-0 px-3.5 bg-fabric-navy">
+      <Link
+        href="/"
+        className="flex items-center gap-2 mr-2 no-underline hover:no-underline"
+      >
         <Image
-          src="/fabric-brand.png"
-          width={51}
+          src="/fabric-logo-light-horizontal.png"
+          width={168}
           height={24}
-          alt="FABRIC Logo"
+          alt="FABRIC"
+          priority
         />
-        <span className="text-fabric-navy font-medium">
-          FABRIC Credential Manager
+        <span className="text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-fabric-sky border border-fabric-sky/45 px-1.5 py-px">
+          CREDENTIAL MANAGER
         </span>
       </Link>
 
       {cmUserStatus === "active" && (
-        <div className="flex flex-row gap-2 self-stretch items-stretch">
+        <div className="flex flex-row items-center gap-1">
           <Link
             href="/"
             className={navLinkClass(pathname === "/")}
@@ -86,19 +93,13 @@ export default function Header({ cmUserStatus }: HeaderProps) {
         </div>
       )}
 
-      <div>
+      <div className="ml-auto">
         {cmUserStatus === "active" ? (
-          <button
-            onClick={handleLogout}
-            className="px-3 py-1.5 text-sm border border-fabric-success text-fabric-success rounded-md transition-colors hover:bg-fabric-success hover:text-white"
-          >
+          <button onClick={handleLogout} className={topbarButtonClass}>
             Log out
           </button>
         ) : (
-          <button
-            onClick={handleLogin}
-            className="px-3 py-1.5 text-sm border border-fabric-primary text-fabric-primary rounded-md transition-colors hover:bg-fabric-primary hover:text-white"
-          >
+          <button onClick={handleLogin} className={topbarButtonClass}>
             Log in
           </button>
         )}
