@@ -23,6 +23,10 @@
 #
 # Author Komal Thareja (kthare10@renci.org)
 import re
+import secrets
+import threading
+import time
+from collections import OrderedDict
 from datetime import datetime
 
 from fastapi import Request
@@ -449,6 +453,68 @@ def _sanitize_cli_params(project_id, project_name, scope, lifetime, comment):
     return project_id, project_name, scope, lifetime, comment
 
 
+class _PendingCliParams:
+    """Server-side holding area for CLI create parameters across the login redirect.
+
+    The parameters used to travel in the cookie itself (base64 of the JSON).
+    They were validated first, so that was not exploitable, but it still put
+    caller-supplied text into a Set-Cookie header. Now the cookie carries only
+    a random handle generated here, and the parameters never leave the server.
+
+    In-process on purpose: the API runs as a single uvicorn process, an entry
+    lives for ten minutes, and losing one (restart, eviction) costs the user a
+    re-run of the CLI command, nothing more. If this service is ever run as
+    several replicas, this has to move to the database.
+    """
+    TTL_SECONDS = 600
+    # The endpoint is reachable before login, so the store is bounded: beyond
+    # this the oldest pending entry is dropped rather than growing without limit.
+    MAX_ENTRIES = 10000
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._items = OrderedDict()
+
+    def put(self, params: dict) -> str:
+        handle = secrets.token_urlsafe(32)
+        now = time.monotonic()
+        with self._lock:
+            # Insertion order is expiry order, since the TTL is constant.
+            while self._items:
+                oldest = next(iter(self._items))
+                if self._items[oldest][0] > now and len(self._items) < self.MAX_ENTRIES:
+                    break
+                del self._items[oldest]
+            self._items[handle] = (now + self.TTL_SECONDS, params)
+        return handle
+
+    def get(self, handle: str):
+        """Return the parameters for a handle, or None if unknown or expired.
+
+        Deliberately not consumed on read. Creating the token can fail for
+        reasons that pass - the Core API is down, say - and the user's retry
+        is a reload of the same URL with the same cookie. The entry goes when
+        the token has been issued (`discard`) or when it expires.
+        """
+        if not handle:
+            return None
+        with self._lock:
+            item = self._items.get(handle)
+        if item is None or item[0] <= time.monotonic():
+            return None
+        return item[1]
+
+    def discard(self, handle: str) -> None:
+        """Forget a handle once its token has been issued."""
+        if not handle:
+            return
+        with self._lock:
+            self._items.pop(handle, None)
+
+
+_PENDING_CLI_PARAMS = _PendingCliParams()
+
+
 def tokens_create_cli_get(request: Request, project_id: str = None, project_name: str = None,
                           scope: str = None, lifetime: int = 4, comment: str = None,
                           redirect_uri: str = None):  # noqa: E501
@@ -470,9 +536,6 @@ def tokens_create_cli_get(request: Request, project_id: str = None, project_name
     :param redirect_uri: Localhost URI to redirect to with token data
     :rtype: Redirect 302
     """
-    import json as _json
-    import base64 as _base64
-
     COOKIE_NAME = "fabric_cli_params"
 
     received_counter.labels(HTTP_METHOD_GET, TOKENS_CREATE_CLI_URL).inc()
@@ -480,16 +543,16 @@ def tokens_create_cli_get(request: Request, project_id: str = None, project_name
         # Phase 2: if params missing from query, try to restore from cookie
         cli_cookie = request.cookies.get(COOKIE_NAME)
         if cli_cookie and not redirect_uri:
-            try:
-                saved = _json.loads(_base64.urlsafe_b64decode(cli_cookie).decode())
+            saved = _PENDING_CLI_PARAMS.get(cli_cookie)
+            if saved is None:
+                LOG.warning("CLI create: cli params cookie is unknown or expired")
+            else:
                 redirect_uri = redirect_uri or saved.get("redirect_uri")
                 project_id = project_id or saved.get("project_id")
                 project_name = project_name or saved.get("project_name")
                 scope = scope or saved.get("scope")
                 lifetime = lifetime if lifetime != 4 else saved.get("lifetime", 4)
                 comment = comment or saved.get("comment")
-            except Exception:
-                LOG.warning("CLI create: failed to parse cli params cookie")
 
         # Validate user-supplied parameters in both phases: before storing them in
         # a cookie (phase 1) and before creating a token from direct query params
@@ -518,17 +581,17 @@ def tokens_create_cli_get(request: Request, project_id: str = None, project_name
             return_url = f"{base_url}/credmgr/tokens/create_cli"
             login_url = f"{base_url}/cli-login?url={quote(return_url, safe='')}"
 
-            # Save the sanitized params so we can restore them after login.
-            # Base64-encode the JSON to break the taint chain from user input
-            # to cookie value, preventing cookie injection (CodeQL py/cookie-injection).
-            cli_params = _base64.urlsafe_b64encode(_json.dumps({
+            # Keep the sanitized params on the server so we can restore them
+            # after login. The cookie gets only a random handle to them, so no
+            # caller-supplied text ends up in a Set-Cookie header.
+            cli_params = _PENDING_CLI_PARAMS.put({
                 "redirect_uri": redirect_uri,
                 "project_id": project_id,
                 "project_name": project_name,
                 "scope": scope,
                 "lifetime": lifetime,
                 "comment": comment,
-            }).encode()).decode()
+            })
 
             LOG.info("CLI create: user not logged in, saving params and redirecting to login")
             resp = RedirectResponse(url=login_url, status_code=302)
@@ -565,6 +628,7 @@ def tokens_create_cli_get(request: Request, project_id: str = None, project_name
         # Use sanitized components (safe_scheme, safe_netloc, safe_path) instead of
         # raw redirect_uri to avoid untrusted URL redirection (CodeQL security finding)
         import base64 as _base64
+        import json as _json
         import zlib as _zlib
         params = {
             "id_token": token_dict.get("id_token", ""),
@@ -658,7 +722,8 @@ fetch(CALLBACK_URL, {{ mode: 'no-cors' }})
 </html>"""
 
         resp = HTMLResponse(content=html, status_code=200)
-        # Clear the params cookie
+        # The token is issued: drop the saved params and clear the cookie
+        _PENDING_CLI_PARAMS.discard(cli_cookie)
         resp.set_cookie(key=COOKIE_NAME, value='', max_age=0, httponly=True, samesite='lax')
         return resp
     except Exception as ex:
