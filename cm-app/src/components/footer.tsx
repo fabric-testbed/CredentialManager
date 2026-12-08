@@ -22,7 +22,7 @@ export default function Footer() {
   const portalLink = portalLinkMap[environment];
 
   return (
-    <footer className="mt-auto flex min-h-[34px] flex-wrap items-center justify-between gap-2 border-t border-fabric-border bg-fabric-surface px-[18px] py-2 text-[11px] text-fabric-muted">
+    <footer className="mt-auto flex min-h-[34px] flex-wrap items-center justify-between gap-2 border-t border-fabric-border bg-fabric-surface px-[18px] py-2 text-[12px] text-fabric-muted">
       <div className="flex items-center gap-[7px]">
         <Image src="/nsf-seal.png" width={18} height={18} alt="NSF" />
         <span>

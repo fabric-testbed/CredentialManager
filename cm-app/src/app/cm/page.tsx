@@ -362,7 +362,7 @@ export default function CredentialManagerPage() {
       </Label>
       <select
         id={`project-select-${idSuffix}`}
-        className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         value={selectedProjectId}
         onChange={handleSelectProject}
       >
@@ -396,7 +396,7 @@ export default function CredentialManagerPage() {
           <Label htmlFor={`lifetime-unit-${isService ? "service" : "fabric"}`}>Unit</Label>
           <select
             id={`lifetime-unit-${isService ? "service" : "fabric"}`}
-            className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={selectLifetimeUnit}
             onChange={(e) => {
               const unit = e.target.value;
@@ -430,7 +430,7 @@ export default function CredentialManagerPage() {
           <Label htmlFor={`scope-${isService ? "service" : "fabric"}`}>Select Scope</Label>
           <select
             id={`scope-${isService ? "service" : "fabric"}`}
-            className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={selectedCreateScope}
             onChange={(e) => setSelectedCreateScope(e.target.value)}
           >

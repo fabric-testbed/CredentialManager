@@ -38,6 +38,10 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  /* One step larger than Tailwind's: text-xs carries labels, buttons, help
+     texts and code, and was 12px. Nothing on a page is under 11px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
   /* Portal 2.0 is square-cornered throughout. */
   --radius-xs: 0px;
   --radius-sm: 0px;
@@ -133,6 +137,9 @@
   --fp-danger-tint-fill: #fbedec;
   --fp-danger-tint-border: #e8b4b1;
   --fp-success-tint-border: #b9dcc6;
+  /* The outline of a field, checkbox or select: 3:1 against the surface, so
+     an empty one can be seen (the portal's #d5dce4 is 1.4:1). */
+  --fp-field-border: #808b99;
 
   --radius: 0px;
   --background: var(--fp-page-bg);
@@ -151,7 +158,7 @@
   --accent-foreground: var(--fp-ink);
   --destructive: #a0322c;
   --border: var(--fp-border);
-  --input: var(--fp-border-strong);
+  --input: var(--fp-field-border);
   --ring: #2196c9;
   --chart-1: #2196c9;
   --chart-2: #1e7a45;
@@ -201,12 +208,13 @@
   --fp-danger-tint-fill: #3a1a19;
   --fp-danger-tint-border: #6e2e2b;
   --fp-success-tint-border: #1f5137;
+  --fp-field-border: #70829a;
   color-scheme: dark;
 }
 
 /* The portal's section heading: small, uppercase, tracked. */
 @utility section-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
   text-transform: uppercase;
@@ -220,7 +228,9 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
-    font-size: 13px;
+    /* One step larger than the portal's 13px: this app is mostly forms and
+       the text that explains them. */
+    font-size: 14px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -234,11 +244,11 @@
     line-height: 1.2;
   }
   h1 {
-    font-size: 19px;
+    font-size: 21px;
     font-weight: 600;
   }
   h2 {
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 600;
   }
   p {
@@ -253,6 +263,21 @@
     color: var(--fp-ink);
     text-decoration: underline;
   }
+  /* A link in the page's text is underlined: colour alone is easy to miss.
+     Buttons, the rail, the top bar and the footer keep their own look. */
+  main a:not([data-slot="button"]):not(.no-underline) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  /* A field's label sits a little above it, not flush on its outline. */
+  [data-slot="label"]:has(+ input, + select, + textarea, + button) {
+    margin-bottom: 6px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--fp-muted);
+    opacity: 1;
+  }
   /* Form controls sit on the surface colour, not the gray page. */
   input,
   select,
@@ -263,5 +288,21 @@
   a:focus-visible {
     outline: 2px solid var(--color-fabric-teal);
     outline-offset: 2px;
+  }
+}
+
+/* Printing: the whole page, not the part of it on the screen. */
+@media print {
+  .app-shell,
+  .app-shell-body,
+  .app-shell-main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .app-shell header,
+  .app-shell footer,
+  .app-shell nav[aria-label="Credential Manager pages"] {
+    display: none !important;
   }
 }

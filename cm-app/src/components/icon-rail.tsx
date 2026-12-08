@@ -41,7 +41,7 @@ export default function IconRail() {
   return (
     <nav
       aria-label="Credential Manager pages"
-      className="flex w-[74px] min-w-[74px] shrink-0 flex-col overflow-y-auto border-r border-fabric-border bg-fabric-surface"
+      className="flex w-full shrink-0 flex-row overflow-x-auto border-b border-fabric-border bg-fabric-surface md:w-[82px] md:min-w-[82px] md:flex-col md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-r"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -53,7 +53,7 @@ export default function IconRail() {
             href={item.path}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center gap-[5px] border-l-[3px] px-0.5 py-[11px] text-center text-[9.5px] font-medium uppercase leading-tight tracking-[0.04em] no-underline transition-colors hover:no-underline",
+              "flex min-w-[68px] flex-[1_0_auto] flex-col items-center gap-[3px] border-b-[3px] px-2 pt-[7px] pb-[5px] text-center text-[11px] font-medium uppercase leading-tight tracking-[0.02em] no-underline transition-colors hover:no-underline md:flex-none md:gap-[5px] md:border-b-0 md:border-l-[3px] md:px-0.5 md:py-[11px]",
               active
                 ? "border-fabric-blue bg-fabric-blue-tint text-fabric-blue hover:text-fabric-blue"
                 : "border-transparent text-fabric-muted hover:bg-fabric-border-soft hover:text-fabric-ink-body"
