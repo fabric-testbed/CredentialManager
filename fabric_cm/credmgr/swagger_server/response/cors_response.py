@@ -189,7 +189,7 @@ def cors_error(ex: Exception, log=None) -> JSONResponse:
                           instead of a dead end.
     """
     from fabric_cm.credmgr.common.exceptions import OAuthCredMgrError
-    from fabric_cm.credmgr.external_apis.core_api import CoreApiError
+    from fabric_cm.credmgr.external_apis.core_api import CoreApiError, ProjectAccessError
     from fabric_cm.credmgr.external_apis.litellm_api import LiteLLMApiError
 
     if isinstance(ex, OAuthCredMgrError):
@@ -201,7 +201,21 @@ def cors_error(ex: Exception, log=None) -> JSONResponse:
             # request and config values, and log lines are shipped off the host.
             log.info(f"Returning {code} to caller: {type(ex).__name__}")
         by_code = {400: cors_400, 401: cors_401, 403: cors_403, 404: cors_404}
-        return by_code.get(code, cors_500)(details=details)
+        response = by_code.get(code, cors_500)(details=details)
+        if getattr(ex, "refresh_token", None):
+            # The caller's refresh token was exchanged before the request
+            # failed. Hand back the replacement, as a success would have.
+            content = json.loads(bytes(response.body).decode())
+            content["refresh_token"] = ex.refresh_token
+            response = JSONResponse(status_code=response.status_code, content=content)
+        return response
+
+    if isinstance(ex, ProjectAccessError):
+        # The Core API worked; the project is inactive or the user is not in
+        # it. That is an answer for the caller, not a bad gateway.
+        if log:
+            log.info(f"Returning 403 to caller: {type(ex).__name__}")
+        return cors_403(details=str(ex))
 
     if isinstance(ex, (CoreApiError, LiteLLMApiError)):
         upstream = "the FABRIC Core API" if isinstance(ex, CoreApiError) else "the LiteLLM API"

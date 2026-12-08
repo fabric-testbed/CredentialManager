@@ -220,13 +220,13 @@ class CoreApi:
                     continue
                 # Fail a request of the token for a non-active project
                 else:
-                    raise CoreApiError(f"Project {p.get('name')} is not active!")
+                    raise ProjectAccessError(f"Project {p.get('name')} is not active!")
 
             project_memberships = p.get("memberships")
 
             if not project_memberships["is_member"] and not project_memberships["is_creator"] and \
                     not project_memberships["is_owner"]:
-                raise CoreApiError(f"User is not a member of Project: {p.get('uuid')}")
+                raise ProjectAccessError(f"User is not a member of Project: {p.get('uuid')}")
             project = {
                 "name": p.get("name"),
                 "uuid": p.get("uuid"),
@@ -241,7 +241,7 @@ class CoreApi:
             projects.append(project)
 
         if len(projects) == 0:
-            raise CoreApiError(f"User is not a member of Project: {project_id}")
+            raise ProjectAccessError(f"User is not a member of Project: {project_id}")
 
         roles = self.get_user_roles(uuid=uuid)
         return email, uuid, roles, projects
@@ -250,5 +250,15 @@ class CoreApi:
 class CoreApiError(Exception):
     """
     Core Exception
+    """
+    pass
+
+
+class ProjectAccessError(CoreApiError):
+    """The Core API answered, and the answer is no.
+
+    The requested project is not active, or the user is not a member of it.
+    Nothing upstream failed, so this is the caller's to act on (pick another
+    project), not a bad gateway.
     """
     pass
