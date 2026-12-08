@@ -44,9 +44,14 @@ class OAuthCredMgrError(Exception):
     the config - an exception type should not need one, and the response layer
     has to be able to recognise this class to answer with it.
     """
-    def __init__(self, message: str, http_error_code: int = 500):
+    def __init__(self, message: str, http_error_code: int = 500, refresh_token: str = None):
         super().__init__(message)
         self.http_error_code = http_error_code
+        # Set when the request failed after the caller's refresh token had
+        # already been exchanged. The old one is dead; without the new one in
+        # the response the caller is logged out by an error that had nothing
+        # to do with their login.
+        self.refresh_token = refresh_token
 
     def get_http_error_code(self) -> int:
         return self.http_error_code

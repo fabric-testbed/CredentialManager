@@ -36,6 +36,7 @@ from typing import List, Dict, Any, Tuple
 import jwt
 import requests
 from jwt import ExpiredSignatureError
+from oauthlib.oauth2 import OAuth2Error
 from requests_oauthlib import OAuth2Session
 
 from . import DB_OBJ
@@ -45,8 +46,9 @@ from fabric_cm.credmgr.token.token_encoder import TokenEncoder
 from fabric_cm.credmgr.swagger_server import jwt_validator, jwk_public_key_rsa
 from fss_utils.jwt_manager import ValidateCode
 
-from http.client import INTERNAL_SERVER_ERROR, NOT_FOUND, BAD_REQUEST
+from http.client import INTERNAL_SERVER_ERROR, NOT_FOUND, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN
 
+from fabric_cm.credmgr.external_apis.core_api import ProjectAccessError
 from fabric_cm.credmgr.external_apis.litellm_api import LiteLLMApi, LiteLLMApiError
 from ..common.utils import Utils
 
@@ -323,31 +325,48 @@ class OAuthCredMgr:
 
         # refresh the token (provides both new refresh and access tokens)
         oauth_client = OAuth2Session(providers[provider][self.CLIENT_ID], token=refresh_token_dict)
-        new_token = oauth_client.refresh_token(providers[provider][self.TOKEN_URI],
-                                               client_id=providers[provider][self.CLIENT_ID],
-                                               client_secret=providers[provider][self.CLIENT_SECRET])
-
         try:
-            new_refresh_token = new_token.pop(self.REFRESH_TOKEN)
-            id_token = new_token.pop(self.ID_TOKEN)
-        except KeyError:
+            new_token = oauth_client.refresh_token(providers[provider][self.TOKEN_URI],
+                                                   client_id=providers[provider][self.CLIENT_ID],
+                                                   client_secret=providers[provider][self.CLIENT_SECRET])
+        except OAuth2Error as e:
+            # The identity provider answered and refused this refresh token.
+            # CILogon reports an unknown or already used token as
+            # "server_error", so the code is passed on rather than interpreted.
+            self.log.error(f"Identity provider refused the refresh token: {type(e).__name__}")
+            raise OAuthCredMgrError(
+                f"The refresh token was not accepted by the identity provider ({e.error}). "
+                f"It is expired or has already been used; log in again to get a new token.",
+                http_error_code=UNAUTHORIZED)
+
+        # If the provider rotated the refresh token, the caller gets the new
+        # one back whatever else is missing from the reply.
+        new_refresh_token = new_token.pop(self.REFRESH_TOKEN, None)
+        id_token = new_token.pop(self.ID_TOKEN, None)
+        if new_refresh_token is None or id_token is None:
             self.log.error("No refresh or id token returned")
-            raise OAuthCredMgrError("No refresh or id token returned")
+            raise OAuthCredMgrError("No refresh or id token returned", refresh_token=new_refresh_token)
         self.log.debug("New refresh_token obtained (redacted for security)")
 
+        # From here on the caller's refresh token is spent. Whatever goes
+        # wrong, the error carries the new one so the caller can try again
+        # (for instance with another project) without logging in.
         try:
             result = self.__generate_token_and_save_info(ci_logon_id_token=id_token, project_id=project_id,
                                                          project_name=project_name, scope=scope,
                                                          cookie=cookie, refresh=True, remote_addr=remote_addr)
             result[self.REFRESH_TOKEN] = new_refresh_token
             return result
+        except ProjectAccessError as e:
+            self.log.error(f"Token refused for the requested project: {e}")
+            raise OAuthCredMgrError(str(e), http_error_code=FORBIDDEN, refresh_token=new_refresh_token)
         except Exception as e:
             self.log.error(f"Exception error while generating Fabric Token: {e}")
             self.log.error("Failed generating the token after refresh")
             exception_string = str(e)
             if "could not be associated with a pending flow" in exception_string:
                 exception_string = "Specified refresh token is expired and can not be found in the database."
-            raise OAuthCredMgrError(f"error: {exception_string}")
+            raise OAuthCredMgrError(f"error: {exception_string}", refresh_token=new_refresh_token)
 
     def revoke_token(self, refresh_token: str):
         """
