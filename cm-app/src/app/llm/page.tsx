@@ -421,10 +421,13 @@ export default function LLMTokensPage() {
       {/* Row 2: Models selector + Create button */}
       <div className="grid grid-cols-2 gap-3 items-end md:grid-cols-12 md:gap-4 mt-3">
         <div className="col-span-2 md:col-span-8">
-          <Label>Models</Label>
+          <Label htmlFor="key-models" className="mb-1.5">Models</Label>
           <div className="relative">
             <button
+              id="key-models"
               type="button"
+              aria-haspopup="true"
+              aria-expanded={modelsOpen}
               onClick={() => setModelsOpen((prev) => !prev)}
               className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-3 py-1 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
@@ -680,8 +683,14 @@ export default function LLMTokensPage() {
                     <TableCell>
                       {key.key_alias || key.key_name || "-"}
                     </TableCell>
-                    <TableCell>
-                      <span className="font-mono text-sm">
+                    <TableCell className="max-w-[200px]">
+                      {/* Shortened on screen, as the token hashes are, so the
+                          dates and Delete stay in view; the full ID is in the
+                          text (it copies whole) and in the tooltip. */}
+                      <span
+                        className="block truncate font-mono text-xs"
+                        title={key.token || key.llm_key_id || undefined}
+                      >
                         {key.token || key.llm_key_id || "-"}
                       </span>
                     </TableCell>
