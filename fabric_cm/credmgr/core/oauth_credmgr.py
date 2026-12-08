@@ -339,12 +339,13 @@ class OAuthCredMgr:
                 f"It is expired or has already been used; log in again to get a new token.",
                 http_error_code=UNAUTHORIZED)
 
-        try:
-            new_refresh_token = new_token.pop(self.REFRESH_TOKEN)
-            id_token = new_token.pop(self.ID_TOKEN)
-        except KeyError:
+        # If the provider rotated the refresh token, the caller gets the new
+        # one back whatever else is missing from the reply.
+        new_refresh_token = new_token.pop(self.REFRESH_TOKEN, None)
+        id_token = new_token.pop(self.ID_TOKEN, None)
+        if new_refresh_token is None or id_token is None:
             self.log.error("No refresh or id token returned")
-            raise OAuthCredMgrError("No refresh or id token returned")
+            raise OAuthCredMgrError("No refresh or id token returned", refresh_token=new_refresh_token)
         self.log.debug("New refresh_token obtained (redacted for security)")
 
         # From here on the caller's refresh token is spent. Whatever goes

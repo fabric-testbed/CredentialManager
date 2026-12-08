@@ -29,6 +29,13 @@ def body(response):
     return json.loads(bytes(response.body).decode())
 
 
+def returned_token(response):
+    """The replacement refresh token: in a header, never in the body."""
+    assert "refresh_token" not in body(response)
+    assert "NEW-REFRESH" not in bytes(response.body).decode()
+    return response.headers.get("X-Refresh-Token")
+
+
 class FakeSession:
     """Stands in for the identity provider's token endpoint."""
     reply = None
@@ -88,7 +95,7 @@ def test_a_refused_project_does_not_cost_the_caller_their_refresh_token(credmgr)
     with pytest.raises(OAuthCredMgrError) as exc:
         refresh(credmgr, generate)
     assert exc.value.refresh_token == "NEW-REFRESH"
-    assert body(cors_error(exc.value))["refresh_token"] == "NEW-REFRESH"
+    assert returned_token(cors_error(exc.value)) == "NEW-REFRESH"
 
 
 def test_any_failure_after_the_exchange_returns_the_new_refresh_token(credmgr):
@@ -100,7 +107,7 @@ def test_any_failure_after_the_exchange_returns_the_new_refresh_token(credmgr):
     assert exc.value.get_http_error_code() == 500
     response = cors_error(exc.value)
     assert response.status_code == 500
-    assert body(response)["refresh_token"] == "NEW-REFRESH"
+    assert returned_token(response) == "NEW-REFRESH"
 
 
 def test_a_refresh_token_the_provider_refuses_is_unauthorized(credmgr):
@@ -118,7 +125,7 @@ def test_a_refresh_token_the_provider_refuses_is_unauthorized(credmgr):
 
     response = cors_error(exc.value)
     assert response.status_code == 401
-    assert "refresh_token" not in body(response)
+    assert returned_token(response) is None
 
 
 def test_the_refresh_token_is_never_echoed_or_logged(credmgr):
@@ -130,7 +137,7 @@ def test_the_refresh_token_is_never_echoed_or_logged(credmgr):
 
 
 def test_errors_without_a_replacement_token_have_no_token_field():
-    assert "refresh_token" not in body(cors_error(OAuthCredMgrError("nope", 400)))
+    assert returned_token(cors_error(OAuthCredMgrError("nope", 400))) is None
 
 
 def test_a_refused_project_is_forbidden_on_every_endpoint():
@@ -139,3 +146,19 @@ def test_a_refused_project_is_forbidden_on_every_endpoint():
     assert response.status_code == 403
     assert body(response)["errors"][0]["details"] == "Project X is not active!"
     assert cors_error(CoreApiError("503 from uis")).status_code == 502
+
+
+def test_a_reply_without_an_id_token_still_returns_the_rotated_refresh_token(credmgr):
+    FakeSession.reply = {"refresh_token": "NEW-REFRESH"}
+    generate = mock.Mock()
+    with pytest.raises(OAuthCredMgrError) as exc:
+        refresh(credmgr, generate)
+    generate.assert_not_called()
+    assert returned_token(cors_error(exc.value)) == "NEW-REFRESH"
+
+
+def test_a_reply_without_a_refresh_token_has_nothing_to_return(credmgr):
+    FakeSession.reply = {"id_token": "cilogon-id-token"}
+    with pytest.raises(OAuthCredMgrError) as exc:
+        refresh(credmgr, mock.Mock())
+    assert returned_token(cors_error(exc.value)) is None

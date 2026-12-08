@@ -157,6 +157,11 @@ def scrub_secrets(text: str) -> str:
     return text
 
 
+# Carries the replacement refresh token on a refresh that failed after the
+# caller's token had been exchanged.
+REFRESH_TOKEN_HEADER = "X-Refresh-Token"
+
+
 def cors_error(ex: Exception, log=None) -> JSONResponse:
     """Turn an exception into the most useful response that is still safe.
 
@@ -204,10 +209,9 @@ def cors_error(ex: Exception, log=None) -> JSONResponse:
         response = by_code.get(code, cors_500)(details=details)
         if getattr(ex, "refresh_token", None):
             # The caller's refresh token was exchanged before the request
-            # failed. Hand back the replacement, as a success would have.
-            content = json.loads(bytes(response.body).decode())
-            content["refresh_token"] = ex.refresh_token
-            response = JSONResponse(status_code=response.status_code, content=content)
+            # failed. Hand back the replacement, as a success would have - in a
+            # header, not the body: clients log error bodies.
+            response.headers[REFRESH_TOKEN_HEADER] = ex.refresh_token
         return response
 
     if isinstance(ex, ProjectAccessError):

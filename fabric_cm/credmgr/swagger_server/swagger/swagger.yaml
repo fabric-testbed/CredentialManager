@@ -259,9 +259,9 @@ paths:
         The refresh token in the request is single use. It is exchanged before
         the FABRIC token is issued, so when the request fails after that point
         (for example 403 because the project is not active or the user is not
-        a member of it) the error response carries a top-level `refresh_token`
-        field with the replacement. Use it for the next request; the one that
-        was sent is no longer valid. A 401 means the identity provider did not
+        a member of it) the error response carries the replacement in the
+        `X-Refresh-Token` response header (not in the body, which clients log).
+        Use it for the next request; the one that was sent is no longer valid. A 401 means the identity provider did not
         accept the refresh token and a new login is required.
       operationId: tokens_refresh_post
       parameters:
