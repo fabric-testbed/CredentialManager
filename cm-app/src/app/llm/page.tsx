@@ -406,7 +406,7 @@ export default function LLMTokensPage() {
           <Label htmlFor="key-duration">Duration (days)</Label>
           <select
             id="key-duration"
-            className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={keyDuration}
             onChange={(e) => setKeyDuration(parseInt(e.target.value))}
           >
@@ -426,7 +426,7 @@ export default function LLMTokensPage() {
             <button
               type="button"
               onClick={() => setModelsOpen((prev) => !prev)}
-              className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-card px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-3 py-1 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <span className={selectedModels.length === 0 ? "text-muted-foreground" : ""}>
                 {modelsLabel}

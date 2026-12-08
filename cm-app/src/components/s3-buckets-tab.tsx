@@ -691,7 +691,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
               <Label htmlFor="bucket-owner">Owner (existing S3 user)</Label>
               <select
                 id="bucket-owner"
-                className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[15px] shadow-xs"
                 value={newOwner}
                 onChange={(e) => setNewOwner(e.target.value)}
               >
@@ -720,7 +720,7 @@ use_https = ${endpoint.startsWith("https://") ? "True" : "False"}`
               <Label htmlFor="bucket-versioning">Versioning</Label>
               <select
                 id="bucket-versioning"
-                className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-[15px] shadow-xs"
                 value={newVersioning}
                 onChange={(e) =>
                   setNewVersioning(e.target.value as "Disabled" | "Enabled")

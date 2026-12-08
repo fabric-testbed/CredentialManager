@@ -17,7 +17,7 @@ const topbarLinkClass =
   "inline-flex items-center gap-1 px-2 py-1.5 text-xs whitespace-nowrap text-white no-underline hover:text-white hover:no-underline hover:bg-white/[0.08]";
 
 const drawerLinkClass =
-  "flex w-full cursor-pointer items-center gap-2 px-[18px] py-2.5 text-left text-[13px] text-white no-underline hover:bg-white/[0.08] hover:text-white hover:no-underline";
+  "flex w-full cursor-pointer items-center gap-2 px-[18px] py-2.5 text-left text-[14px] text-white no-underline hover:bg-white/[0.08] hover:text-white hover:no-underline";
 
 // The environment comes from the address bar, which the server render cannot
 // see. Reading it this way gives the prerendered page the production links
@@ -101,7 +101,7 @@ export default function Header({
             priority
             className="shrink-0"
           />
-          <span className="hidden whitespace-nowrap border border-fabric-sky/45 px-1.5 py-px text-[10px] font-semibold tracking-[0.08em] text-fabric-sky sm:inline">
+          <span className="hidden whitespace-nowrap border border-fabric-sky/45 px-1.5 py-px text-[11px] font-semibold tracking-[0.08em] text-fabric-sky sm:inline">
             CREDENTIAL MANAGER
           </span>
         </Link>
@@ -154,7 +154,7 @@ export default function Header({
                       {displayName}
                     </div>
                     {userEmail && (
-                      <div className="truncate text-[11px] text-fabric-muted">
+                      <div className="truncate text-xs text-fabric-muted">
                         {userEmail}
                       </div>
                     )}
@@ -208,11 +208,11 @@ export default function Header({
             <div className="flex items-center gap-2.5 px-[18px] py-2.5">
               <Avatar name={displayName} size={32} />
               <div className="min-w-0">
-                <div className="truncate text-[13px] font-semibold text-white">
+                <div className="truncate text-[14px] font-semibold text-white">
                   {displayName}
                 </div>
                 {userEmail && (
-                  <div className="truncate text-[11px] text-white/70">
+                  <div className="truncate text-xs text-white/70">
                     {userEmail}
                   </div>
                 )}
@@ -234,7 +234,7 @@ export default function Header({
           <div className="my-1.5 h-px bg-white/10" />
           <ThemeToggle
             showLabel
-            className="w-full justify-start px-[18px] py-2.5 text-[13px] text-white hover:bg-white/[0.08]"
+            className="w-full justify-start px-[18px] py-2.5 text-[14px] text-white hover:bg-white/[0.08]"
           />
           <div className="my-1.5 h-px bg-white/10" />
           {isActive ? (

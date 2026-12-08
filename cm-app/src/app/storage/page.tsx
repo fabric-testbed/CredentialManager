@@ -547,12 +547,12 @@ export default function StoragePage() {
         <CardTitle>Settings</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center gap-4">
-          <div>
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="flex flex-col">
             <Label htmlFor="cluster">Cluster</Label>
             <select
               id="cluster"
-              className="flex h-8 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs"
+              className="flex h-9 w-full min-w-48 rounded-md border border-input bg-card px-3 py-1 text-[15px] shadow-xs"
               value={selectedCluster}
               onChange={(e) => setSelectedCluster(e.target.value)}
             >
@@ -563,8 +563,8 @@ export default function StoragePage() {
               ))}
             </select>
           </div>
-          <div>
-            <Label>Volume</Label>
+          <div className="flex flex-col">
+            <Label className="mb-1.5">Volume</Label>
             <div className="h-9 flex items-center px-3 text-sm text-muted-foreground">
               {DEFAULT_VOL}
             </div>

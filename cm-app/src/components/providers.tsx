@@ -18,7 +18,7 @@ function AppShell({ children }: { children: ReactNode }) {
   return (
     // The portal's shell: a fixed top bar, an icon rail, and a main column
     // that scrolls on its own with the footer at its end.
-    <div className="h-dvh flex flex-col overflow-hidden">
+    <div className="app-shell h-dvh flex flex-col overflow-hidden">
       <Header
         cmUserStatus={cmUserStatus}
         userName={cmUserName}
@@ -34,10 +34,12 @@ function AppShell({ children }: { children: ReactNode }) {
         open={showModal2}
         onClose={closeModal2}
       />
-      <div className="flex flex-1 min-h-0">
+      {/* On a phone the rail is a row under the top bar, so the page keeps
+          its full width. */}
+      <div className="app-shell-body flex flex-1 min-h-0 flex-col md:flex-row">
         {cmUserStatus === "active" && <IconRail />}
-        <div className="flex flex-1 min-w-0 flex-col overflow-y-auto overflow-x-hidden bg-background">
-          <main className="flex-1 px-[18px] pt-3.5 pb-[26px]">{children}</main>
+        <div className="app-shell-main flex flex-1 min-w-0 min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-background">
+          <main className="flex-1 px-3 pt-3 pb-[22px] md:px-[18px] md:pt-3.5 md:pb-[26px]">{children}</main>
           <Footer />
         </div>
       </div>
