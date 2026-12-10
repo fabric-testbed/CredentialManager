@@ -1,0 +1,15 @@
+# The credmgr image is built with `COPY . /usr/src/app/`. Keys and deployment
+# config are bind-mounted at runtime and must never be baked into an image layer.
+jwt/
+ssl/
+config
+vouch/config
+.env
+
+# Not needed in the image
+.git
+.venv
+venv
+log/
+**/node_modules
+**/__pycache__

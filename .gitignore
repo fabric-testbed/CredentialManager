@@ -138,3 +138,6 @@ docker_build/
 env
 .idea
 CLAUDE.md
+
+# Token signing keys (scripts/generate_jwt_keys.py)
+/jwt/

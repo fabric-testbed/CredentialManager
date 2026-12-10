@@ -14,7 +14,7 @@ class JwksKeys(Model):
 
     Do not edit the class manually.
     """
-    def __init__(self, kty: str=None, e: str=None, n: str=None, use: str=None, alg: str=None, kid: str=None):  # noqa: E501
+    def __init__(self, kty: str=None, e: str=None, n: str=None, pub: str=None, use: str=None, alg: str=None, kid: str=None):  # noqa: E501
         """JwksKeys - a model defined in Swagger
 
         :param kty: The kty of this JwksKeys.  # noqa: E501
@@ -23,6 +23,8 @@ class JwksKeys(Model):
         :type e: str
         :param n: The n of this JwksKeys.  # noqa: E501
         :type n: str
+        :param pub: The pub of this JwksKeys.  # noqa: E501
+        :type pub: str
         :param use: The use of this JwksKeys.  # noqa: E501
         :type use: str
         :param alg: The alg of this JwksKeys.  # noqa: E501
@@ -34,6 +36,7 @@ class JwksKeys(Model):
             'kty': str,
             'e': str,
             'n': str,
+            'pub': str,
             'use': str,
             'alg': str,
             'kid': str
@@ -43,6 +46,7 @@ class JwksKeys(Model):
             'kty': 'kty',
             'e': 'e',
             'n': 'n',
+            'pub': 'pub',
             'use': 'use',
             'alg': 'alg',
             'kid': 'kid'
@@ -50,6 +54,7 @@ class JwksKeys(Model):
         self._kty = kty
         self._e = e
         self._n = n
+        self._pub = pub
         self._use = use
         self._alg = alg
         self._kid = kid
@@ -133,6 +138,29 @@ class JwksKeys(Model):
         """
 
         self._n = n
+
+    @property
+    def pub(self) -> str:
+        """Gets the pub of this JwksKeys.
+
+        Public Key Parameter of an AKP (ML-DSA) key  # noqa: E501
+
+        :return: The pub of this JwksKeys.
+        :rtype: str
+        """
+        return self._pub
+
+    @pub.setter
+    def pub(self, pub: str):
+        """Sets the pub of this JwksKeys.
+
+        Public Key Parameter of an AKP (ML-DSA) key  # noqa: E501
+
+        :param pub: The pub of this JwksKeys.
+        :type pub: str
+        """
+
+        self._pub = pub
 
     @property
     def use(self) -> str:

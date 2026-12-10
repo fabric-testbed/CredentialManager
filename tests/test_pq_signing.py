@@ -1,0 +1,210 @@
+"""Post-quantum (ML-DSA) token signing, and the key set that rolls it out.
+
+The rollout has to be safe at every stage: nothing changes until a PQ key is
+configured, a published key is not used for signing until the algorithm is
+switched, and a misconfiguration stops the service at startup instead of
+issuing tokens nobody can verify.
+"""
+import os
+import tempfile
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import mldsa as crypto_mldsa, rsa
+from fss_utils.jwt_manager import JWTManager, ValidateCode
+
+from fabric_cm.credmgr.swagger_server.models.jwks import Jwks
+from fabric_cm.credmgr.swagger_server.response.cors_response import _serialize
+from fabric_cm.credmgr.token import mldsa
+from fabric_cm.credmgr.token.signing_keys import SigningKeyError, load_signing_keys
+
+
+def _write_pair(directory, name, key, pass_phrase=None):
+    encryption = serialization.BestAvailableEncryption(pass_phrase.encode()) if pass_phrase \
+        else serialization.NoEncryption()
+    private = os.path.join(directory, f"{name}-private.pem")
+    public = os.path.join(directory, f"{name}-public.pem")
+    with open(private, "wb") as fh:
+        fh.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, encryption))
+    with open(public, "wb") as fh:
+        fh.write(key.public_key().public_bytes(serialization.Encoding.PEM,
+                                               serialization.PublicFormat.SubjectPublicKeyInfo))
+    return private, public
+
+
+@pytest.fixture(scope="module")
+def keys():
+    directory = tempfile.mkdtemp(prefix="credmgr-pq-")
+    made = {
+        "rsa": rsa.generate_private_key(public_exponent=65537, key_size=2048),
+        "pq65": crypto_mldsa.MLDSA65PrivateKey.generate(),
+        "pq65-other": crypto_mldsa.MLDSA65PrivateKey.generate(),
+        "pq87": crypto_mldsa.MLDSA87PrivateKey.generate(),
+    }
+    files = {name: _write_pair(directory, name, key) for name, key in made.items()}
+    files["pq65-encrypted"] = _write_pair(directory, "pq65-encrypted", made["pq65"], pass_phrase="s3cret")
+    return files
+
+
+class FakeConfig:
+    """The [jwt] accessors load_signing_keys reads, and nothing else."""
+
+    def __init__(self, keys, *, algorithm="RS256", pq=None, pq_private=None, pq_kid=None, pq_pass_phrase=None):
+        self._rsa_private, self._rsa_public = keys["rsa"]
+        self._algorithm = algorithm
+        self._pq_public = keys[pq][1] if pq else None
+        self._pq_private = keys[pq_private or pq][0] if pq else None
+        self._pq_kid = pq_kid
+        self._pq_pass_phrase = pq_pass_phrase
+
+    def get_jwt_algorithm(self): return self._algorithm
+    def get_jwt_public_key(self): return self._rsa_public
+    def get_jwt_public_key_kid(self): return "rsa-kid"
+    def get_jwt_private_key(self): return self._rsa_private
+    def get_jwt_private_key_pass_phrase(self): return ""
+    def get_jwt_pq_public_key(self): return self._pq_public
+    def get_jwt_pq_public_key_kid(self): return self._pq_kid
+    def get_jwt_pq_private_key(self): return self._pq_private
+    def get_jwt_pq_private_key_pass_phrase(self): return self._pq_pass_phrase
+
+
+def _issue(key, claims=None):
+    code, token = JWTManager.encode_and_sign_with_private_key(
+        validity=60, claims=dict(claims or {"sub": "user"}), private_key_file_name=key.private_key_file,
+        pass_phrase=key.pass_phrase, kid=key.kid, algorithm=key.alg)
+    assert code == ValidateCode.VALID, token
+    return token
+
+
+def _verify(key_set, token):
+    """What OAuthCredMgr.validate_token does with the key set: kid picks the key, the key pins the algorithm."""
+    key = key_set.get(jwt.get_unverified_header(token)["kid"])
+    return jwt.decode(token, key=key.public_key, algorithms=[key.alg])
+
+
+# --- rollout stages ---------------------------------------------------------
+
+def test_default_is_rsa_only(keys):
+    key_set = load_signing_keys(FakeConfig(keys))
+    assert key_set.active.alg == "RS256"
+    assert [k["kty"] for k in key_set.jwks()["keys"]] == ["RSA"]
+
+
+def test_published_pq_key_does_not_sign_until_the_algorithm_is_switched(keys):
+    key_set = load_signing_keys(FakeConfig(keys, pq="pq65"))
+    assert key_set.active.alg == "RS256"
+    assert [k["kty"] for k in key_set.jwks()["keys"]] == ["RSA", "AKP"]
+    assert jwt.get_unverified_header(_issue(key_set.active))["alg"] == "RS256"
+
+
+def test_switching_the_algorithm_signs_with_the_pq_key(keys):
+    key_set = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-65", pq="pq65"))
+    token = _issue(key_set.active)
+    header = jwt.get_unverified_header(token)
+    assert header["alg"] == "ML-DSA-65"
+    assert header["kid"] == key_set.active.kid
+    assert _verify(key_set, token)["sub"] == "user"
+
+
+def test_rs256_tokens_issued_before_the_switch_still_verify(keys):
+    before = load_signing_keys(FakeConfig(keys, pq="pq65"))
+    after = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-65", pq="pq65"))
+    assert _verify(after, _issue(before.active))["sub"] == "user"
+
+
+def test_encrypted_pq_private_key(keys):
+    key_set = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-65", pq="pq65-encrypted",
+                                           pq_pass_phrase="s3cret"))
+    assert _verify(key_set, _issue(key_set.active))["sub"] == "user"
+
+
+def test_pq_kid_defaults_to_the_jwk_thumbprint(keys):
+    key_set = load_signing_keys(FakeConfig(keys, pq="pq65"))
+    jwk = key_set.jwks()["keys"][1]
+    assert jwk["kid"] == mldsa.thumbprint(jwk)
+    assert load_signing_keys(FakeConfig(keys, pq="pq65", pq_kid="chosen")).jwks()["keys"][1]["kid"] == "chosen"
+
+
+# --- misconfiguration stops startup ----------------------------------------
+
+@pytest.mark.parametrize("config_args, message", [
+    (dict(algorithm="ES256"), "Unsupported jwt-algorithm"),
+    (dict(algorithm="none"), "Unsupported jwt-algorithm"),
+    (dict(algorithm="ML-DSA-65"), "jwt-pq-public-key is not set"),
+    (dict(algorithm="ML-DSA-65", pq="pq87"), "is an ML-DSA-87 key"),
+    (dict(algorithm="ML-DSA-65", pq="pq65", pq_private="pq65-other"), "not a pair"),
+    (dict(algorithm="ML-DSA-65", pq="pq65", pq_private="rsa"), "not a pair"),
+    (dict(pq="rsa"), "not an ML-DSA public key"),
+    (dict(pq="pq65", pq_kid="rsa-kid"), "must differ"),
+])
+def test_bad_configuration_is_refused(keys, config_args, message):
+    with pytest.raises(SigningKeyError, match=message):
+        load_signing_keys(FakeConfig(keys, **config_args))
+
+
+# --- signatures -------------------------------------------------------------
+
+def test_tampered_pq_token_is_rejected(keys):
+    key_set = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-65", pq="pq65"))
+    header, payload, signature = _issue(key_set.active).split(".")
+    forged_payload = jwt.utils.base64url_encode(b'{"sub":"admin"}').decode()
+    with pytest.raises(jwt.InvalidSignatureError):
+        _verify(key_set, ".".join([header, forged_payload, signature]))
+
+
+def test_pq_token_from_another_key_is_rejected(keys):
+    key_set = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-65", pq="pq65"))
+    other = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-65", pq="pq65-other", pq_kid=key_set.active.kid))
+    with pytest.raises(jwt.InvalidSignatureError):
+        _verify(key_set, _issue(other.active))
+
+
+def test_a_key_only_verifies_its_own_algorithm(keys):
+    """A token naming the PQ kid but another algorithm must not be accepted, and nor the reverse."""
+    key_set = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-65", pq="pq65"))
+    rsa_key, pq_key = key_set.get("rsa-kid"), key_set.active
+
+    with open(rsa_key.private_key_file, "rb") as fh:
+        rsa_private = serialization.load_pem_private_key(fh.read(), password=None)
+    rs256_with_pq_kid = jwt.encode({"sub": "user"}, rsa_private, algorithm="RS256", headers={"kid": pq_key.kid})
+    with pytest.raises(jwt.InvalidAlgorithmError):
+        _verify(key_set, rs256_with_pq_kid)
+
+    with pytest.raises(jwt.InvalidAlgorithmError):
+        jwt.decode(_issue(pq_key), key=rsa_key.public_key, algorithms=[rsa_key.alg])
+
+    with pytest.raises(jwt.InvalidKeyError):
+        jwt.decode(_issue(pq_key), key=rsa_key.public_key, algorithms=["ML-DSA-65"])
+
+
+def test_parameter_sets_do_not_mix(keys):
+    pq87 = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-87", pq="pq87")).active
+    with pytest.raises(jwt.InvalidAlgorithmError):
+        jwt.decode(_issue(pq87), key=pq87.public_key, algorithms=["ML-DSA-65"])
+    with pytest.raises(jwt.InvalidKeyError):
+        jwt.get_algorithm_by_name("ML-DSA-65").prepare_key(pq87.public_key)
+
+
+# --- JWK --------------------------------------------------------------------
+
+def test_jwk_round_trip_and_shape(keys):
+    jwk = load_signing_keys(FakeConfig(keys, pq="pq65")).jwks()["keys"][1]
+    assert set(jwk) == {"kty", "alg", "pub", "kid", "use"}
+    assert (jwk["kty"], jwk["alg"], jwk["use"]) == ("AKP", "ML-DSA-65", "sig")
+    assert mldsa.to_jwk(mldsa.from_jwk(jwk))["pub"] == jwk["pub"]
+
+
+def test_jwk_with_private_material_or_wrong_type_is_refused(keys):
+    jwk = load_signing_keys(FakeConfig(keys, pq="pq65")).jwks()["keys"][1]
+    for bad in (dict(jwk, priv="AAAA"), dict(jwk, kty="RSA"), dict(jwk, alg="ML-DSA-99"), dict(jwk, pub="AAAA")):
+        with pytest.raises(jwt.InvalidKeyError):
+            mldsa.from_jwk(bad)
+
+
+def test_certs_response_carries_each_key_types_own_members(keys):
+    """/certs goes through the generated model; an AKP key must keep pub and not grow RSA members."""
+    jwks = load_signing_keys(FakeConfig(keys, pq="pq65")).jwks()
+    rsa_jwk, pq_jwk = _serialize(Jwks.from_dict(jwks))["keys"]
+    assert rsa_jwk == jwks["keys"][0] and "pub" not in rsa_jwk
+    assert pq_jwk == jwks["keys"][1] and "n" not in pq_jwk and "e" not in pq_jwk

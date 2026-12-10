@@ -43,7 +43,7 @@ from . import DB_OBJ
 from fabric_cm.credmgr.config import CONFIG_OBJ
 from fabric_cm.credmgr.logging import LOG, log_event
 from fabric_cm.credmgr.token.token_encoder import TokenEncoder
-from fabric_cm.credmgr.swagger_server import jwt_validator, jwk_public_key_rsa
+from fabric_cm.credmgr.swagger_server import jwt_validator, signing_keys
 from fss_utils.jwt_manager import ValidateCode
 
 from http.client import INTERNAL_SERVER_ERROR, NOT_FOUND, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN
@@ -187,17 +187,16 @@ class OAuthCredMgr:
 
             # convert lifetime to seconds
             validity = lifetime * 3600
-            private_key = CONFIG_OBJ.get_jwt_private_key()
-            pass_phrase = CONFIG_OBJ.get_jwt_private_key_pass_phrase()
-            kid = CONFIG_OBJ.get_jwt_public_key_kid()
+            signing_key = signing_keys.active
 
             # token timestamps
             created_at = datetime.now(timezone.utc)
             expires_at = created_at + timedelta(hours=lifetime)
 
             # create/encode the token
-            token = token_encoder.encode(private_key=private_key, validity_in_seconds=validity, kid=kid,
-                                         pass_phrase=pass_phrase)
+            token = token_encoder.encode(private_key=signing_key.private_key_file, validity_in_seconds=validity,
+                                         kid=signing_key.kid, pass_phrase=signing_key.pass_phrase,
+                                         algorithm=signing_key.alg)
 
             # Generate SHA256 hash
             token_hash = self.__generate_token_hash(token=token)
@@ -856,9 +855,8 @@ class OAuthCredMgr:
         @return token state and claims
         """
         claims = {}
-        # Pin the algorithm to RS256 to prevent algorithm confusion attacks.
-        # The token header is only used to extract the kid for key lookup.
-        PINNED_ALG = "RS256"
+        # Each key is pinned to its one algorithm to prevent algorithm confusion
+        # attacks. The token header is only used to extract the kid for key lookup.
         try:
             kid = jwt.get_unverified_header(token).get('kid', None)
         except jwt.DecodeError as e:
@@ -867,16 +865,15 @@ class OAuthCredMgr:
         if kid is None:
             raise Exception(ValidateCode.UNSPECIFIED_KEY)
 
-        if kid != jwk_public_key_rsa['kid']:
+        signing_key = signing_keys.get(kid)
+        if signing_key is None:
             raise Exception(ValidateCode.UNKNOWN_KEY)
-
-        key = jwt.algorithms.RSAAlgorithm.from_jwk(jwk_public_key_rsa)
 
         options = {"verify_exp": True, "verify_aud": True}
 
         # options https://pyjwt.readthedocs.io/en/latest/api.html
         try:
-            claims = jwt.decode(token, key=key, algorithms=[PINNED_ALG], options=options,
+            claims = jwt.decode(token, key=signing_key.public_key, algorithms=[signing_key.alg], options=options,
                                 audience=CONFIG_OBJ.get_oauth_client_id())
 
             # Check if the Token is Revoked
