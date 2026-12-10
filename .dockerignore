@@ -5,11 +5,29 @@ ssl/
 config
 vouch/config
 .env
+.env.*
+
+# Copies of the above that tend to be left beside them on a deployment host:
+# config.bkp, config~, config.pre-change.bak, docker-compose.yml.bak-20261124, ...
+config.*
+config~
+vouch/config.*
+vouch/config~
+**/*~
+**/*.bak
+**/*.bak-*
+**/*.bkp
+**/*.orig
+docker-compose.yml.*
+**/*.pem
+**/*.key
 
 # Not needed in the image
 .git
 .venv
 venv
 log/
+**/*.log
+cm-app
 **/node_modules
 **/__pycache__
