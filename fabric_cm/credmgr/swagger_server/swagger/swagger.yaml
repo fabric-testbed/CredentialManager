@@ -45,7 +45,9 @@ paths:
       tags:
       - default
       summary: Return Public Keys to verify signature of the tokens
-      description: Json Web Keys
+      description: Json Web Keys. The RSA key (kty RSA, alg RS256) is always first.
+        A post-quantum ML-DSA key, when configured, follows it as kty AKP with
+        the key in pub. Select the key by the token's kid.
       operationId: certs_get
       responses:
         "200":
@@ -1290,30 +1292,29 @@ components:
             $ref: '#/components/schemas/jwks_keys'
       example:
         keys:
-        - kty: kty
-          e: e
-          use: use
-          kid: kid
-          alg: alg
+        - kty: RSA
+          e: AQAB
+          use: sig
+          kid: rsa-kid
+          alg: RS256
           n: "n"
-        - kty: kty
-          e: e
-          use: use
-          kid: kid
-          alg: alg
-          n: "n"
+        - kty: AKP
+          use: sig
+          kid: pq-kid
+          alg: ML-DSA-65
+          pub: pub
     jwks_keys:
       type: object
       properties:
         kty:
           type: string
-          description: Key Type
+          description: Key Type (RSA, or AKP for an ML-DSA key)
         e:
           type: string
-          description: Exponent Parameter
+          description: Exponent Parameter (RSA keys only)
         n:
           type: string
-          description: Modulus Parameter
+          description: Modulus Parameter (RSA keys only)
         pub:
           type: string
           description: Public Key Parameter of an AKP (ML-DSA) key
@@ -1327,11 +1328,11 @@ components:
           type: string
           description: Key Id Header Parameter
       example:
-        kty: kty
-        e: e
-        use: use
-        kid: kid
-        alg: alg
+        kty: RSA
+        e: AQAB
+        use: sig
+        kid: rsa-kid
+        alg: RS256
         n: "n"
   requestBodies:
     payload_token_post:
