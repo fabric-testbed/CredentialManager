@@ -85,6 +85,11 @@ class Config:
     JWT_PUBLIC_KEY_KID = 'jwt-public-key-kid'
     JWT_PRIVATE_KEY = 'jwt-private-key'
     JWT_PRIVATE_KEY_PASS_PHRASE = 'jwt-pass-phrase'
+    JWT_ALGORITHM = 'jwt-algorithm'
+    JWT_PQ_PUBLIC_KEY = 'jwt-pq-public-key'
+    JWT_PQ_PUBLIC_KEY_KID = 'jwt-pq-public-key-kid'
+    JWT_PQ_PRIVATE_KEY = 'jwt-pq-private-key'
+    JWT_PQ_PRIVATE_KEY_PASS_PHRASE = 'jwt-pq-pass-phrase'
 
     # Database Parameters
     DB_USER = "db-user"
@@ -195,6 +200,26 @@ class Config:
 
     def get_jwt_private_key_pass_phrase(self) -> str:
         return self._get_config_from_section(self.SECTION_JWT, self.JWT_PRIVATE_KEY_PASS_PHRASE)
+
+    def _get_optional_jwt_config(self, parameter_name: str):
+        """A [jwt] setting that may be absent or left blank; None in either case."""
+        value = self.config_parser.get(self.SECTION_JWT, parameter_name, fallback=None)
+        return value.strip() or None if value else None
+
+    def get_jwt_algorithm(self) -> str:
+        return self._get_optional_jwt_config(self.JWT_ALGORITHM) or 'RS256'
+
+    def get_jwt_pq_public_key(self):
+        return self._get_optional_jwt_config(self.JWT_PQ_PUBLIC_KEY)
+
+    def get_jwt_pq_public_key_kid(self):
+        return self._get_optional_jwt_config(self.JWT_PQ_PUBLIC_KEY_KID)
+
+    def get_jwt_pq_private_key(self):
+        return self._get_optional_jwt_config(self.JWT_PQ_PRIVATE_KEY)
+
+    def get_jwt_pq_private_key_pass_phrase(self):
+        return self._get_optional_jwt_config(self.JWT_PQ_PRIVATE_KEY_PASS_PHRASE)
 
     def get_oauth_provider(self) -> str:
         return self._get_config_from_section(self.SECTION_OAUTH, self.PROVIDER)

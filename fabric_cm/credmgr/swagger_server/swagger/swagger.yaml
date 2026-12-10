@@ -1314,6 +1314,9 @@ components:
         n:
           type: string
           description: Modulus Parameter
+        pub:
+          type: string
+          description: Public Key Parameter of an AKP (ML-DSA) key
         use:
           type: string
           description: Public Key Use Parameter

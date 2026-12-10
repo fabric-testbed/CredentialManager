@@ -23,6 +23,7 @@
    - [Configuration](#config)
    - [Deployment](#deploy)
    - [Validate Token Issued By Credential Manager](#validate)
+   - [Post-quantum keys](#pqkeys)
  - [Logging](#logging)
    - [Filebeat Configuration](#filebeat)
    - [Logstash Filters](#logstash)
@@ -58,7 +59,8 @@ Credential Manager can resolve roles directly from CoManage via LDAP queries or 
 - **`credmgr/core/oauth_credmgr.py`** — Central business logic: OAuth2 token create/refresh/revoke, JWT generation, LDAP role resolution, CILogon integration, LLM key management.
 - **`credmgr/config/config.py`** — ConfigParser-based config loaded from `/etc/credmgr/config`. Sections: runtime, oauth, ldap, jwt, core-api, vouch, database, llm.
 - **`credmgr/external_apis/`** — LDAP role lookup (`ldap.py`), Core API project queries (`core_api.py`), and LiteLLM proxy integration (`litellm_api.py`).
-- **`credmgr/token/token_encoder.py`** — JWT encoding/decoding with RSA key signing.
+- **`credmgr/token/token_encoder.py`** — JWT encoding/decoding, signed with the active signing key.
+- **`credmgr/token/signing_keys.py`**, **`credmgr/token/mldsa.py`** — the token signing keys (RSA, and optionally post-quantum ML-DSA); see [Post-quantum keys](#pqkeys).
 - **`db/db_api.py`** — SQLAlchemy ORM with PostgreSQL for token records.
 
 ### Frontend (`cm-app/`)
@@ -235,6 +237,7 @@ No change is needed for development deployment, for production, enable password 
      ssl_certificate /etc/ssl/public.pem;
      ssl_certificate_key /etc/ssl/private.pem;
 ```
+The config prefers the hybrid post-quantum TLS key exchange (`ssl_ecdh_curve X25519MLKEM768:...`); see [Post-quantum keys](#pqkeys).
 
 #### CILogon Client Registration
 - To get started, register your client at https://cilogon.org/oauth2/register and wait for notice of approval. Please register your callback URLs on that page with care. They are the only callback URLs that may be used by your client unless you later contact help@cilogon.org and request a change to your registration.
@@ -302,6 +305,16 @@ Environment-specific `base-url` values:
 Once the config file has been updated, bring up the containers. By default, self-signed certificates kept in ssl directory are used and referred in docker-compose.yml.
 For production, signed certificates must be used.
 
+Tokens are signed with their own key pair, not the TLS key. Generate it once into `./jwt` (mounted by docker-compose.yml)
+and copy the `[jwt]` settings the script prints into `config`:
+
+```bash
+python scripts/generate_jwt_keys.py
+```
+
+An existing deployment that keeps its current RSA signing key should place that pair at `./jwt/private.pem` and
+`./jwt/public.pem` instead; replacing the key invalidates every token it signed and requires a new `jwt-public-key-kid`.
+
 ```bash
 # bring up via docker-compose
 docker-compose up -d
@@ -330,6 +343,39 @@ if code is not ValidateCode.VALID:
 
 decoded_token = jwt.decode(encoded_token, verify=False)
 ```
+
+### <a name="pqkeys"></a>Post-quantum keys
+
+Two public-key mechanisms protect this service, and both can be broken by a large quantum computer: the TLS key
+exchange and the RSA signature on Fabric tokens. (The Vouch cookie signature and the stored token hashes are symmetric,
+HMAC-SHA256, and are not affected in the same way.)
+
+**TLS.** `nginx/default.conf` prefers the hybrid `X25519MLKEM768` key exchange, so sessions recorded today cannot be
+decrypted later. Clients that do not offer it negotiate a classical group as before. It needs nginx built against
+OpenSSL 3.5 or later, which the image in docker-compose.yml is. The TLS certificate itself is still RSA/ECDSA: public
+CAs do not issue post-quantum certificates yet.
+
+**Token signatures.** Credential Manager can sign tokens with ML-DSA (FIPS 204) instead of RS256. The JOSE encoding
+follows draft-ietf-cose-dilithium: `alg` is `ML-DSA-65` and the public key is published as a JWK of type `AKP`.
+Every service that validates Fabric tokens has to understand that before it is switched on, so the rollout is three
+separate steps, each a config change and a restart of `credmgr`:
+
+1. **Upgrade the validators.** Every service validating Fabric tokens needs an `fss_utils` release whose
+   `JWTValidator` loads `AKP` keys and skips key types it does not know, together with `cryptography >= 48`.
+   Older releases parse every key in `/certs` as RSA and reject *all* tokens, RS256 ones included, once a second kind
+   of key appears there. Nothing changes in Credential Manager in this step.
+2. **Publish the key.** Generate a pair with `python scripts/generate_jwt_keys.py --pq-only`, mount it (see the
+   commented lines in docker-compose.yml) and set `jwt-pq-public-key`, `jwt-pq-private-key` and
+   `jwt-pq-public-key-kid`. `/certs` now lists both keys. Tokens are still RS256.
+3. **Switch the algorithm.** Set `jwt-algorithm = ML-DSA-65`. New tokens are signed with the ML-DSA key. RS256 tokens
+   issued earlier stay valid until they expire, so keep the RSA key configured. To go back, set `jwt-algorithm = RS256`.
+
+Startup fails with an explanation, rather than issuing tokens nobody can verify, if the algorithm is selected without
+a key, the public and private keys are not a pair, or the key is of a different ML-DSA parameter set.
+
+An ML-DSA-65 signature is 3309 bytes, against 256 for RSA-2048, so a token grows by roughly 4 KB. Before step 3,
+check that everything carrying a token in an `Authorization` header accepts headers of 8 KB and more (nginx:
+`large_client_header_buffers`), and that nothing stores tokens in a size-limited field.
 
 ## <a name="logging"></a>Logging
 Credential Manager logs can be sent to ELK using filebeat and logstash either directly or via Kafka.

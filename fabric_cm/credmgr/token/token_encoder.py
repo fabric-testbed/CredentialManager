@@ -75,13 +75,15 @@ class TokenEncoder:
         self.token = None
         self.unset = True
 
-    def encode(self, private_key: str, validity_in_seconds: int, kid: str, pass_phrase: str = None) -> str:
+    def encode(self, private_key: str, validity_in_seconds: int, kid: str, pass_phrase: str = None,
+               algorithm: str = 'RS256') -> str:
         """
         Generate Fabric Token by adding additional claims and signing with Fabric Cert
         :param private_key Private Key to sign the fabric_cm token
         :param validity_in_seconds Validity of the Token in seconds
         :param kid Public Key Id
         :param pass_phrase Pass Phrase for Private Key
+        :param algorithm JWS algorithm the private key signs with (RS256 or an ML-DSA algorithm)
         :return JWT String containing encoded Fabric Token
         """
         if self.encoded:
@@ -97,7 +99,7 @@ class TokenEncoder:
                                                                                claims=self.claims,
                                                                                private_key_file_name=private_key,
                                                                                pass_phrase=pass_phrase, kid=kid,
-                                                                               algorithm='RS256')
+                                                                               algorithm=algorithm)
         if code != ValidateCode.VALID:
             LOG.error(f"Failed to encode the Fabric Token: {token_or_exception}")
             raise token_or_exception

@@ -1,11 +1,11 @@
 from datetime import timedelta
 
-from fss_utils.jwt_manager import JWTManager, ValidateCode
 from fss_utils.jwt_validate import JWTValidator
 import prometheus_client
 
 from fabric_cm.credmgr.config import CONFIG_OBJ
 from fabric_cm.credmgr.logging import LOG
+from fabric_cm.credmgr.token.signing_keys import load_signing_keys
 
 received_counter = prometheus_client.Counter('Requests_Received', 'HTTP Requests', ['method', 'endpoint'])
 success_counter = prometheus_client.Counter('Requests_Success', 'HTTP Success', ['method', 'endpoint'])
@@ -22,11 +22,14 @@ jwt_validator = JWTValidator(url=CILOGON_CERTS,
                                                       seconds=CILOGON_KEY_REFRESH.second),
                              audience=CONFIG_OBJ.get_oauth_client_id())
 
-kid = CONFIG_OBJ.get_jwt_public_key_kid()
-public_key = CONFIG_OBJ.get_jwt_public_key()
-code, jwk_public_key_rsa = JWTManager.encode_jwk(key_file_name=public_key, kid=kid, alg="RS256")
-if code != ValidateCode.VALID:
-    LOG.error("Failed to encode JWK")
-    raise jwk_public_key_rsa
+# The keys Fabric tokens are signed with: always RSA, and an ML-DSA key once
+# one is configured. See fabric_cm.credmgr.token.signing_keys for the rollout.
+try:
+    signing_keys = load_signing_keys(CONFIG_OBJ)
+except Exception as e:
+    LOG.error(f"Failed to load the token signing keys: {e}")
+    raise
 
-fabric_jwks = {"keys": [jwk_public_key_rsa]}
+fabric_jwks = signing_keys.jwks()
+LOG.info(f"Signing Fabric tokens with {signing_keys.active.alg} (kid {signing_keys.active.kid}); "
+         f"publishing {len(fabric_jwks['keys'])} key(s)")

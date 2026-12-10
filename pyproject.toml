@@ -24,7 +24,7 @@ dependencies = [
     "setuptools",
     "ldap3",
     "prometheus_client",
-    "cryptography",
+    "cryptography>=48",
     "authlib",
     "fabric_fss_utils",
     "psycopg2-binary",
