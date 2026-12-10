@@ -107,6 +107,30 @@ def test_switching_the_algorithm_signs_with_the_pq_key(keys):
     assert _verify(key_set, token)["sub"] == "user"
 
 
+def test_rsa_key_stays_first_in_certs_at_every_stage(keys):
+    """Core API and the released Artifact Manager verify against the first listed key, and only RS256."""
+    for config_args in (dict(pq="pq65"), dict(algorithm="ML-DSA-65", pq="pq65"),
+                        dict(algorithm="ML-DSA-87", pq="pq87", pq_kid="0-sorts-before-rsa-kid")):
+        first = load_signing_keys(FakeConfig(keys, **config_args)).jwks()["keys"][0]
+        assert (first["kty"], first["alg"], first["kid"]) == ("RSA", "RS256", "rsa-kid")
+
+
+def test_mldsa_support_is_detected_without_backend_internals(monkeypatch):
+    from cryptography.exceptions import UnsupportedAlgorithm
+
+    assert mldsa.is_supported() is True
+
+    def unsupported(data):
+        raise UnsupportedAlgorithm("ML-DSA-44 is not supported by this backend.")
+
+    mldsa.is_supported.cache_clear()
+    monkeypatch.setattr(mldsa._mldsa.MLDSA44PublicKey, "from_public_bytes", unsupported)
+    try:
+        assert mldsa.is_supported() is False
+    finally:
+        mldsa.is_supported.cache_clear()
+
+
 def test_rs256_tokens_issued_before_the_switch_still_verify(keys):
     before = load_signing_keys(FakeConfig(keys, pq="pq65"))
     after = load_signing_keys(FakeConfig(keys, algorithm="ML-DSA-65", pq="pq65"))

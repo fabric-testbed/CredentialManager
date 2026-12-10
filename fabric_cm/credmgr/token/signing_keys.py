@@ -39,6 +39,7 @@ through three stages, each a config change and a restart:
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
+import cryptography
 import jwt
 from cryptography.hazmat.primitives import serialization
 from fss_utils.jwt_manager import JWTManager, ValidateCode
@@ -75,6 +76,8 @@ class SigningKeySet:
         return self._keys.get(kid)
 
     def jwks(self) -> dict:
+        """The published key set. The RSA key is always listed first: some
+        services verify against the first key in /certs rather than by kid."""
         return {"keys": [key.jwk for key in self._keys.values()]}
 
 
@@ -90,7 +93,8 @@ def _rsa_key(*, public_key_file: str, kid: str, private_key_file: str, pass_phra
 def _pq_key(*, public_key_file: str, kid: Optional[str], private_key_file: Optional[str],
             pass_phrase: Optional[str], must_sign: bool) -> SigningKey:
     if not mldsa.is_supported():
-        raise SigningKeyError("A post-quantum key is configured, but ML-DSA needs cryptography >= 48")
+        raise SigningKeyError(f"A post-quantum key is configured, but ML-DSA is not available with cryptography "
+                              f"{cryptography.__version__} (needs >= 48 built against OpenSSL >= 3.5)")
 
     try:
         with open(public_key_file, "rb") as fh:

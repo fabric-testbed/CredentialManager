@@ -360,15 +360,25 @@ follows draft-ietf-cose-dilithium: `alg` is `ML-DSA-65` and the public key is pu
 Every service that validates Fabric tokens has to understand that before it is switched on, so the rollout is three
 separate steps, each a config change and a restart of `credmgr`:
 
-1. **Upgrade the validators.** Every service validating Fabric tokens needs an `fss_utils` release whose
-   `JWTValidator` loads `AKP` keys and skips key types it does not know, together with `cryptography >= 48`.
+1. **Upgrade the validators.** Every service validating Fabric tokens through `fss_utils` needs release 1.8.0 or
+   later, whose `JWTValidator` loads `AKP` keys and skips keys it cannot use, together with `cryptography >= 48`.
    Older releases parse every key in `/certs` as RSA and reject *all* tokens, RS256 ones included, once a second kind
    of key appears there. Nothing changes in Credential Manager in this step.
+
+   Not every service verifies through `fss_utils`. Core API, Artifact Manager and Publication Tracker verify with
+   PyJWT directly and accept RS256 only; Core API and the released Artifact Manager also take the *first* key listed
+   in `/certs` instead of selecting by `kid`. A new `fss_utils` does not cover them, so each has to be confirmed by
+   its owner separately, before step 2 and again before step 3
+   ([system-service-utils#44](https://github.com/fabric-testbed/system-service-utils/issues/44)). There may be
+   other such verifiers; check before publishing.
 2. **Publish the key.** Generate a pair with `python scripts/generate_jwt_keys.py --pq-only`, mount it (see the
    commented lines in docker-compose.yml) and set `jwt-pq-public-key`, `jwt-pq-private-key` and
-   `jwt-pq-public-key-kid`. `/certs` now lists both keys. Tokens are still RS256.
+   `jwt-pq-public-key-kid`. `/certs` now lists both keys, the RSA key always first so that a verifier taking the
+   first key keeps working. Tokens are still RS256.
 3. **Switch the algorithm.** Set `jwt-algorithm = ML-DSA-65`. New tokens are signed with the ML-DSA key. RS256 tokens
    issued earlier stay valid until they expire, so keep the RSA key configured. To go back, set `jwt-algorithm = RS256`.
+   Every verifier that pins RS256, including the three services named in step 1, rejects all new tokens from this
+   point until it has its own ML-DSA verifier (`fss_utils.mldsa` from 1.8.0 can be reused for that).
 
 Startup fails with an explanation, rather than issuing tokens nobody can verify, if the algorithm is selected without
 a key, the public and private keys are not a pair, or the key is of a different ML-DSA parameter set.

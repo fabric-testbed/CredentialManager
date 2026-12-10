@@ -35,12 +35,13 @@ The same module ships in fss_utils (``fss_utils/mldsa.py``) for the services
 that validate these tokens. Keep the two in step.
 """
 import base64
+import functools
 import hashlib
 import json
 from typing import Any, Optional, Union
 
 import jwt
-from cryptography.exceptions import InvalidSignature
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 
 try:
@@ -60,15 +61,23 @@ _KEY_TYPES = {} if _mldsa is None else {
 ALGORITHMS = ("ML-DSA-44", "ML-DSA-65", "ML-DSA-87")
 
 
+@functools.lru_cache(maxsize=None)
 def is_supported() -> bool:
-    """True when the installed cryptography and its OpenSSL can do ML-DSA."""
+    """True when the installed cryptography and its OpenSSL can do ML-DSA.
+
+    Asked through the public key interface rather than a backend internal:
+    loading a key raises UnsupportedAlgorithm when ML-DSA is unavailable, and
+    anything else (success, or a complaint about the bytes) means it is there.
+    """
     if _mldsa is None:
         return False
     try:
-        from cryptography.hazmat.backends.openssl.backend import backend
-        return bool(backend.mldsa_supported())
-    except Exception:
+        _mldsa.MLDSA44PublicKey.from_public_bytes(bytes(1312))
+    except UnsupportedAlgorithm:
         return False
+    except Exception:
+        pass
+    return True
 
 
 def algorithm_for_key(key: Any) -> Optional[str]:
