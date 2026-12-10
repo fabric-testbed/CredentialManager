@@ -48,7 +48,8 @@ Credential Manager can resolve roles directly from CoManage via LDAP queries or 
  ![Component Diagram](./images/credmgr.png)
 
 ## <a name="requirements"></a>Requirements
-- Python 3.9+
+- Python 3.11+
+- `cryptography` 48 or later (installed as a dependency; needed for the optional ML-DSA token signing)
 - Node.js 20+ (for the frontend — Next.js 16; the cm-app Docker build uses `node:22`)
 
 ## <a name="architecture"></a>Architecture
@@ -88,6 +89,10 @@ Resource | Action | Input | Output
 Resource | Action | Input | Output
 :--------|:----:|:---:|:---:
 `GET /certs` | Get public JWKS keys for token signature verification | — | JWKS JSON
+
+The first key is always the RSA key (`kty: RSA`, `alg: RS256`). When a post-quantum key is configured it is listed
+after it as `kty: AKP`, `alg: ML-DSA-65`, with the key in `pub`; see [Post-quantum keys](#pqkeys). Verifiers should
+select the key by the token's `kid` and skip key types they do not support.
 
 ### <a name="apitokens"></a>Token Management
 
@@ -272,6 +277,20 @@ base-url = https://cm.fabric-testbed.net
 oauth-client-id =
 oauth-client-secret =
 
+[jwt]
+# RSA key pair Fabric tokens are signed with, and the key id published in /certs
+jwt-public-key = /etc/credmgr/public.pem
+jwt-public-key-kid = <KID>
+jwt-private-key = /etc/credmgr/private.pem
+jwt-pass-phrase =
+# RS256 (default) or ML-DSA-44 / ML-DSA-65 / ML-DSA-87
+jwt-algorithm = RS256
+# Optional post-quantum key; leave blank to disable. See "Post-quantum keys" before setting these.
+jwt-pq-public-key =
+jwt-pq-public-key-kid =
+jwt-pq-private-key =
+jwt-pq-pass-phrase =
+
 [vouch]
 secret =
 cookie-name = fabric-service
@@ -325,7 +344,9 @@ docker-compose up -d
 FABRIC applications using Fabric Tokens issued by Credential Manager can validate the token against the Credential Manager Json Web Keys.
 Below is a snippet of example python code for validating the tokens:
 ```python
-from fss_utils.jwt_validate import JWTValidator
+from datetime import datetime, timedelta
+
+from fss_utils.jwt_validate import JWTValidator, ValidateCode
 
 # Credential Manager JWKS Url
 CREDMGR_CERTS = "https://cm.fabric-testbed.net/certs"
@@ -333,16 +354,25 @@ CREDMGR_CERTS = "https://cm.fabric-testbed.net/certs"
 # Uses HH:MM:SS (less than 24 hours)
 CREDMGR_KEY_REFRESH = "00:10:00"
 t = datetime.strptime(CREDMGR_KEY_REFRESH, "%H:%M:%S")
-jwt_validator = JWTValidator(CREDMGR_CERTS, timedelta(hours=t.hour, minutes=t.minute, seconds=t.second))
+jwt_validator = JWTValidator(url=CREDMGR_CERTS,
+                             refresh_period=timedelta(hours=t.hour, minutes=t.minute, seconds=t.second))
 
 # Assumption that encoded_token variable contains the Fabric Token
-code, e = jwt_validator.validate_jwt(encoded_token)
+code, claims_or_exception = jwt_validator.validate_jwt(token=encoded_token, verify_exp=True)
 if code is not ValidateCode.VALID:
-    print(f"Unable to validate provided token: {code}/{e}")
-    raise e
+    # The second value is the exception, or None for some codes (for example UNKNOWN_KEY)
+    raise Exception(f"Unable to validate provided token: {code.interpret(claims_or_exception)}")
 
-decoded_token = jwt.decode(encoded_token, verify=False)
+# On success the second value is the verified claims
+decoded_token = claims_or_exception
 ```
+
+`verify_exp` is off by default in `JWTValidator`; pass `verify_exp=True` to reject expired tokens. The validator
+verifies the signature only: whether a token has been revoked is known to Credential Manager alone
+(`POST /tokens/validate`).
+
+Any `fss_utils` release verifies RS256 tokens. Verifying tokens signed with ML-DSA needs `fss_utils` 1.8.0 or later
+and `cryptography` 48 or later; see [Post-quantum keys](#pqkeys) for when that matters.
 
 ### <a name="pqkeys"></a>Post-quantum keys
 
