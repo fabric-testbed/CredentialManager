@@ -492,7 +492,7 @@
           "tokens"
         ],
         "summary": "Delete a token for an user",
-        "description": "Request to delete a token for an user\n",
+        "description": "Request to delete a token for an user. A revoked token is kept until it expires, so that it stays on the revoke list; deleting one answers 409.\n",
         "parameters": [
           {
             "name": "token_hash",
@@ -557,6 +557,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict: revoked token kept until it expires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/status_409_conflict"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "content": {
@@ -576,10 +586,10 @@
           "tokens"
         ],
         "summary": "Delete all tokens for a user",
-        "description": "Request to delete all tokens for a user\n",
+        "description": "Request to delete all tokens for a user. Revoked tokens that have not expired are kept until they expire, so that they stay on the revoke list. The response details report how many tokens were deleted and how many revoked tokens were kept.\n",
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "OK: details report the number of tokens deleted and the number of revoked tokens kept",
             "content": {
               "application/json": {
                 "schema": {
@@ -647,7 +657,7 @@
           "tokens"
         ],
         "summary": "Validate an identity token issued by Credential Manager",
-        "description": "Validate an identity token issued by Credential Manager\n",
+        "description": "Validate an identity token issued by Credential Manager. A well-signed token Credential Manager has no record of is reported as invalid with 404.\n",
         "requestBody": {
           "$ref": "#/components/requestBodies/payload_token"
         },
@@ -693,7 +703,7 @@
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "Not Found: Credential Manager has no record of this token",
             "content": {
               "application/json": {
                 "schema": {
@@ -720,8 +730,8 @@
         "tags": [
           "tokens"
         ],
-        "summary": "Get token revoke list i.e. list of revoked identity token hashes",
-        "description": "Get token revoke list i.e. list of revoked identity token hashes for a user in a project\n",
+        "summary": "Get token revoke list i.e. list of SHA-256 hashes of revoked identity tokens",
+        "description": "Get the token revoke list for a project: the SHA-256 hex digest of each revoked identity token, computed over the token exactly as issued (the compact JWS returned as id_token).\nTo check a bearer token against the list, compute sha256(token) as lowercase hex, i.e. hashlib.sha256(token.encode()).hexdigest(), and look it up. The list does not hold the token_hash used by the other /tokens endpoints.\n",
         "parameters": [
           {
             "name": "project_id",
@@ -1098,6 +1108,29 @@
           }
         }
       },
+      "status_409_conflict": {
+        "type": "object",
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/status_404_not_found_errors"
+            }
+          },
+          "type": {
+            "type": "string",
+            "default": "error"
+          },
+          "size": {
+            "type": "integer",
+            "default": 1
+          },
+          "status": {
+            "type": "integer",
+            "default": 409
+          }
+        }
+      },
       "status_500_internal_server_error": {
         "type": "object",
         "properties": {
@@ -1221,7 +1254,8 @@
               "data": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "SHA-256 hex digest of a revoked identity token as issued"
                 }
               }
             }
