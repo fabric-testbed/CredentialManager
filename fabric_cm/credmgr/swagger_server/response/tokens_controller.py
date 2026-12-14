@@ -128,9 +128,10 @@ def tokens_delete_delete(claims: dict = None):  # noqa: E501
     received_counter.labels(HTTP_METHOD_DELETE, TOKENS_DELETE_URL).inc()
     try:
         credmgr = OAuthCredMgr()
-        credmgr.delete_tokens(user_email=claims.get(OAuthCredMgr.EMAIL))
+        deleted, kept = credmgr.delete_tokens(user_email=claims.get(OAuthCredMgr.EMAIL))
         response_data = Status200OkNoContentData()
-        response_data.details = f"All token for user: {claims.get(OAuthCredMgr.EMAIL)} have been successfully deleted"
+        response_data.details = f"Deleted {deleted} token(s) for user: {claims.get(OAuthCredMgr.EMAIL)}; " \
+                                f"kept {kept} revoked token(s) until they expire"
         response = Status200OkNoContent()
         response.data = [response_data]
         response.size = len(response.data)

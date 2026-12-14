@@ -46,7 +46,7 @@ from fabric_cm.credmgr.token.token_encoder import TokenEncoder
 from fabric_cm.credmgr.swagger_server import jwt_validator, signing_keys
 from fss_utils.jwt_manager import ValidateCode
 
-from http.client import INTERNAL_SERVER_ERROR, NOT_FOUND, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN
+from http.client import INTERNAL_SERVER_ERROR, NOT_FOUND, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, CONFLICT
 
 from fabric_cm.credmgr.external_apis.core_api import ProjectAccessError
 from fabric_cm.credmgr.external_apis.litellm_api import LiteLLMApi, LiteLLMApiError
@@ -540,22 +540,54 @@ class OAuthCredMgr:
         if scope not in allowed_scopes:
             raise OAuthCredMgrError(f"Scope {scope} is not allowed! Allowed scope values: {allowed_scopes}")
 
-    def delete_tokens(self, user_email: str = None, user_id: str = None, token_hash: str = None):
+    @staticmethod
+    def __is_revoked_and_unexpired(token: Dict[str, Any], now: datetime) -> bool:
         """
-        Delete Expired Tokens
+        True for a row that must stay in the table: the revoke list is built
+        from the rows, so a revoked token keeps its row until it expires.
+        @param token row as returned by DB_OBJ.get_tokens (state as an int)
+        @param now current time
+        """
+        if token.get(OAuthCredMgr.STATE) != TokenState.Revoked.value:
+            return False
+        expires_at = token.get(OAuthCredMgr.EXPIRES_AT)
+        # No expiry on record: keep it, the safe side
+        return expires_at is None or expires_at >= now
+
+    def delete_tokens(self, user_email: str = None, user_id: str = None,
+                      token_hash: str = None) -> Tuple[int, int]:
+        """
+        Delete tokens. Revoked tokens that have not expired are kept until they
+        expire, so they stay on the revoke list.
         @param user_id user uuid
         @param user_email user email
         @param token_hash token hash
+        @return (number of tokens deleted, number of revoked tokens kept)
+        @raises OAuthCredMgrError (409) if token_hash names a revoked token that has not expired
         """
         tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, token_hash=token_hash, limit=None)
         if tokens is None:
-            return
+            return 0, 0
 
-        # Remove the expired tokens
+        now = datetime.now(timezone.utc)
+        deleted = 0
+        kept = []
         for t in tokens:
+            if self.__is_revoked_and_unexpired(t, now):
+                kept.append(t)
+                continue
             DB_OBJ.remove_token(token_hash=t.get(self.TOKEN_HASH))
-            log_event(token_hash=t.get(self.TOKEN_HASH), action="delete", project_id=tokens[0].get('project_id'),
-                      user_id=tokens[0].get('user_id'), user_email=tokens[0].get('user_email'))
+            deleted += 1
+            log_event(token_hash=t.get(self.TOKEN_HASH), action="delete", project_id=t.get('project_id'),
+                      user_id=t.get('user_id'), user_email=t.get('user_email'))
+
+        if token_hash is not None and len(kept):
+            expires_at = kept[0].get(self.EXPIRES_AT)
+            until = expires_at.strftime(self.TIME_FORMAT) if expires_at is not None else "it expires"
+            raise OAuthCredMgrError(http_error_code=CONFLICT,
+                                    message=f"Token {token_hash} is revoked and is kept until {until} so that "
+                                            f"it stays revoked; it cannot be deleted before then")
+        return deleted, len(kept)
 
     def delete_expired_tokens(self, user_email: str = None, user_id: str = None):
         """
