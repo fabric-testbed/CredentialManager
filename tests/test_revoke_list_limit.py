@@ -72,6 +72,7 @@ def token(
     now = datetime.now(timezone.utc)
     return {
         "token_hash": f"{project_id}-{state.name}-{n}",
+        "token_sha256": f"sha256-{project_id}-{state.name}-{n}",
         "state": state.value,
         "project_id": project_id,
         "user_id": "u",
@@ -102,14 +103,14 @@ def revoke_list(credmgr, rows, project_id):
 def test_revoke_list_for_a_project_is_complete(credmgr):
     rows = revoked("A", 7) + revoked("B", 3)
     assert sorted(revoke_list(credmgr, rows, "A")) == sorted(
-        r["token_hash"] for r in revoked("A", 7)
+        r["token_sha256"] for r in revoked("A", 7)
     )
 
 
 def test_revoke_list_without_project_is_complete(credmgr):
     rows = revoked("A", 7) + revoked("B", 3)
     assert sorted(revoke_list(credmgr, rows, None)) == sorted(
-        r["token_hash"] for r in rows
+        r["token_sha256"] for r in rows
     )
 
 
@@ -128,7 +129,7 @@ def test_revoke_list_excludes_other_states(credmgr):
     ]
     rows = revoked("A", 7) + others
     assert sorted(revoke_list(credmgr, rows, None)) == sorted(
-        r["token_hash"] for r in revoked("A", 7)
+        r["token_sha256"] for r in revoked("A", 7)
     )
 
 

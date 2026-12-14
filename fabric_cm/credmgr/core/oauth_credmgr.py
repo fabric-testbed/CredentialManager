@@ -470,7 +470,7 @@ class OAuthCredMgr:
         :param user_id: User identified by universally unique identifier
         :type user_id: str
 
-        @return list of sting
+        @return list of sha256 hex digests of the revoked tokens, as the services checking them compute it
         """
         result = []
 
@@ -479,7 +479,14 @@ class OAuthCredMgr:
         if tokens is None:
             return result
         for t in tokens:
-            result.append(t.get(self.TOKEN_HASH))
+            # Publish sha256(token), not token_hash: the consumers hash the
+            # bearer token with plain sha256 and could never match a PBKDF2.
+            # Rows from before token_sha256 existed have no value and cannot
+            # get one, as the token is not stored. They are left out and age
+            # out within MAX_TOKEN_LIFETIME_IN_HOURS.
+            token_sha256 = t.get(self.TOKEN_SHA256)
+            if token_sha256:
+                result.append(token_sha256)
         return result
 
     def get_tokens(self, *, user_id: str = None, user_email: str = None, project_id: str = None, token_hash: str = None,
