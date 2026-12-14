@@ -934,18 +934,19 @@ class OAuthCredMgr:
         try:
             claims = jwt.decode(token, key=signing_key.public_key, algorithms=[signing_key.alg], options=options,
                                 audience=CONFIG_OBJ.get_oauth_client_id())
-
-            # Check if the Token is Revoked
-            token_hash = self.__generate_token_hash(token=token)
-            token_found_in_db = self.get_tokens(token_hash=token_hash)
-            if token_found_in_db is None or len(token_found_in_db) == 0:
-                raise OAuthCredMgrError(http_error_code=NOT_FOUND, message="Token not found!")
-
-            state = token_found_in_db[0].get(self.STATE)
-
         except ExpiredSignatureError:
-            state = TokenState.Expired
+            return str(TokenState.Expired), claims
         except Exception:
             raise Exception(ValidateCode.INVALID)
 
+        # Check if the Token is Revoked. Outside the try above, so that a token
+        # CM has no record of is reported to the caller as invalid (4xx) rather
+        # than turned into a bare exception and a 500.
+        token_hash = self.__generate_token_hash(token=token)
+        token_found_in_db = self.get_tokens(token_hash=token_hash)
+        if token_found_in_db is None or len(token_found_in_db) == 0:
+            raise OAuthCredMgrError(http_error_code=NOT_FOUND,
+                                    message="Token is INVALID: Credential Manager has no record of it")
+
+        state = token_found_in_db[0].get(self.STATE)
         return str(state), claims
