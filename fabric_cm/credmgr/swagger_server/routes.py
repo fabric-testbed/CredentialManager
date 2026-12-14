@@ -45,11 +45,17 @@ def tokens_create_post(request: Request,
         scope=scope, lifetime=lifetime, comment=comment, claims=claims)
 
 
+# The spec (and 1.9.0) define DELETE /tokens/delete and /tokens/delete/{token_hash};
+# clients such as fabrictestbed's CredmgrClient call those. The shorter paths
+# are kept as aliases. /tokens/delete must be registered before
+# /tokens/{token_hash}, or "delete" would be read as a token hash.
+@router.delete("/tokens/delete")
 @router.delete("/tokens")
 def tokens_delete_delete(claims: dict = Depends(get_login_claims)):
     return tokens_controller.tokens_delete_delete(claims=claims)
 
 
+@router.delete("/tokens/delete/{token_hash}")
 @router.delete("/tokens/{token_hash}")
 def tokens_delete_token_hash_delete(token_hash: str,
                                     claims: dict = Depends(get_login_claims)):
