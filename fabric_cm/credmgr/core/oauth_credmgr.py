@@ -46,7 +46,7 @@ from fabric_cm.credmgr.token.token_encoder import TokenEncoder
 from fabric_cm.credmgr.swagger_server import jwt_validator, signing_keys
 from fss_utils.jwt_manager import ValidateCode
 
-from http.client import INTERNAL_SERVER_ERROR, NOT_FOUND, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN
+from http.client import INTERNAL_SERVER_ERROR, NOT_FOUND, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, CONFLICT
 
 from fabric_cm.credmgr.external_apis.core_api import ProjectAccessError
 from fabric_cm.credmgr.external_apis.litellm_api import LiteLLMApi, LiteLLMApiError
@@ -106,6 +106,7 @@ class OAuthCredMgr:
     CREATED_AT = "created_at"
     EXPIRES_AT = "expires_at"
     TOKEN_HASH = "token_hash"
+    TOKEN_SHA256 = "token_sha256"
     COMMENT = "comment"
     STATE = "state"
     CREATED_FROM = "created_from"
@@ -140,6 +141,21 @@ class OAuthCredMgr:
         salt = CONFIG_OBJ.get_vouch_secret().encode('utf-8')
         dk = hashlib.pbkdf2_hmac('sha256', token.encode('utf-8'), salt, iterations=100_000)
         return dk.hex()
+
+    @staticmethod
+    def compute_token_sha256(*, token: str) -> str:
+        """
+        sha256 hex of a token, as published in the revoke list.
+
+        Core API, Artifact Manager, Publication Tracker, the Orchestrator and
+        Ceph all check a bearer token against the revoke list by computing
+        hashlib.sha256(token.encode()).hexdigest(). That is the contract; do not
+        salt or stretch this value.
+
+        @param token compact JWS exactly as handed out
+        @return hex digest
+        """
+        return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
     def __generate_token_and_save_info(self, ci_logon_id_token: str, scope: str, remote_addr: str,
                                        comment: str = None, cookie: str = None, lifetime: int = 4,
@@ -198,8 +214,11 @@ class OAuthCredMgr:
                                          kid=signing_key.kid, pass_phrase=signing_key.pass_phrase,
                                          algorithm=signing_key.alg)
 
-            # Generate SHA256 hash
+            # CM's own key for the token, used by revoke, delete and get
             token_hash = self.__generate_token_hash(token=token)
+            # What the services that enforce revocation compute from the bearer
+            # token: sha256 of the exact compact JWS returned below as id_token
+            token_sha256 = self.compute_token_sha256(token=token)
 
             state = TokenState.Valid
             action = "create"
@@ -220,7 +239,7 @@ class OAuthCredMgr:
                              user_email=token_encoder.claims.get(self.EMAIL),
                              project_id=token_encoder.project_id, token_hash=token_hash, created_at=created_at,
                              expires_at=expires_at, state=state.value, created_from=remote_addr,
-                             comment=comment)
+                             comment=comment, token_sha256=token_sha256)
 
             log_event(token_hash=token_hash, action=action, project_id=token_encoder.project_id,
                       user_id=token_encoder.claims.get(self.UUID), user_email=token_encoder.claims.get(self.EMAIL))
@@ -451,16 +470,23 @@ class OAuthCredMgr:
         :param user_id: User identified by universally unique identifier
         :type user_id: str
 
-        @return list of sting
+        @return list of sha256 hex digests of the revoked tokens, as the services checking them compute it
         """
         result = []
 
         tokens = self.get_tokens(project_id=project_id, user_email=user_email, user_id=user_id,
-                                 states=[str(TokenState.Revoked)], query_all=True)
+                                 states=[str(TokenState.Revoked)], query_all=True, limit=None)
         if tokens is None:
             return result
         for t in tokens:
-            result.append(t.get(self.TOKEN_HASH))
+            # Publish sha256(token), not token_hash: the consumers hash the
+            # bearer token with plain sha256 and could never match a PBKDF2.
+            # Rows from before token_sha256 existed have no value and cannot
+            # get one, as the token is not stored. They are left out and age
+            # out within MAX_TOKEN_LIFETIME_IN_HOURS.
+            token_sha256 = t.get(self.TOKEN_SHA256)
+            if token_sha256:
+                result.append(token_sha256)
         return result
 
     def get_tokens(self, *, user_id: str = None, user_email: str = None, project_id: str = None, token_hash: str = None,
@@ -514,22 +540,54 @@ class OAuthCredMgr:
         if scope not in allowed_scopes:
             raise OAuthCredMgrError(f"Scope {scope} is not allowed! Allowed scope values: {allowed_scopes}")
 
-    def delete_tokens(self, user_email: str = None, user_id: str = None, token_hash: str = None):
+    @staticmethod
+    def __is_revoked_and_unexpired(token: Dict[str, Any], now: datetime) -> bool:
         """
-        Delete Expired Tokens
+        True for a row that must stay in the table: the revoke list is built
+        from the rows, so a revoked token keeps its row until it expires.
+        @param token row as returned by DB_OBJ.get_tokens (state as an int)
+        @param now current time
+        """
+        if token.get(OAuthCredMgr.STATE) != TokenState.Revoked.value:
+            return False
+        expires_at = token.get(OAuthCredMgr.EXPIRES_AT)
+        # No expiry on record: keep it, the safe side
+        return expires_at is None or expires_at >= now
+
+    def delete_tokens(self, user_email: str = None, user_id: str = None,
+                      token_hash: str = None) -> Tuple[int, int]:
+        """
+        Delete tokens. Revoked tokens that have not expired are kept until they
+        expire, so they stay on the revoke list.
         @param user_id user uuid
         @param user_email user email
         @param token_hash token hash
+        @return (number of tokens deleted, number of revoked tokens kept)
+        @raises OAuthCredMgrError (409) if token_hash names a revoked token that has not expired
         """
-        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, token_hash=token_hash)
+        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, token_hash=token_hash, limit=None)
         if tokens is None:
-            return
+            return 0, 0
 
-        # Remove the expired tokens
+        now = datetime.now(timezone.utc)
+        deleted = 0
+        kept = []
         for t in tokens:
+            if self.__is_revoked_and_unexpired(t, now):
+                kept.append(t)
+                continue
             DB_OBJ.remove_token(token_hash=t.get(self.TOKEN_HASH))
-            log_event(token_hash=t.get(self.TOKEN_HASH), action="delete", project_id=tokens[0].get('project_id'),
-                      user_id=tokens[0].get('user_id'), user_email=tokens[0].get('user_email'))
+            deleted += 1
+            log_event(token_hash=t.get(self.TOKEN_HASH), action="delete", project_id=t.get('project_id'),
+                      user_id=t.get('user_id'), user_email=t.get('user_email'))
+
+        if token_hash is not None and len(kept):
+            expires_at = kept[0].get(self.EXPIRES_AT)
+            until = expires_at.strftime(self.TIME_FORMAT) if expires_at is not None else "it expires"
+            raise OAuthCredMgrError(http_error_code=CONFLICT,
+                                    message=f"Token {token_hash} is revoked and is kept until {until} so that "
+                                            f"it stays revoked; it cannot be deleted before then")
+        return deleted, len(kept)
 
     def delete_expired_tokens(self, user_email: str = None, user_id: str = None):
         """
@@ -537,7 +595,8 @@ class OAuthCredMgr:
         @param user_id user uuid
         @param user_email user email
         """
-        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, expires=datetime.now(timezone.utc))
+        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, expires=datetime.now(timezone.utc),
+                                   limit=None)
         if tokens is None:
             return
 
@@ -875,18 +934,19 @@ class OAuthCredMgr:
         try:
             claims = jwt.decode(token, key=signing_key.public_key, algorithms=[signing_key.alg], options=options,
                                 audience=CONFIG_OBJ.get_oauth_client_id())
-
-            # Check if the Token is Revoked
-            token_hash = self.__generate_token_hash(token=token)
-            token_found_in_db = self.get_tokens(token_hash=token_hash)
-            if token_found_in_db is None or len(token_found_in_db) == 0:
-                raise OAuthCredMgrError(http_error_code=NOT_FOUND, message="Token not found!")
-
-            state = token_found_in_db[0].get(self.STATE)
-
         except ExpiredSignatureError:
-            state = TokenState.Expired
+            return str(TokenState.Expired), claims
         except Exception:
             raise Exception(ValidateCode.INVALID)
 
+        # Check if the Token is Revoked. Outside the try above, so that a token
+        # CM has no record of is reported to the caller as invalid (4xx) rather
+        # than turned into a bare exception and a 500.
+        token_hash = self.__generate_token_hash(token=token)
+        token_found_in_db = self.get_tokens(token_hash=token_hash)
+        if token_found_in_db is None or len(token_found_in_db) == 0:
+            raise OAuthCredMgrError(http_error_code=NOT_FOUND,
+                                    message="Token is INVALID: Credential Manager has no record of it")
+
+        state = token_found_in_db[0].get(self.STATE)
         return str(state), claims

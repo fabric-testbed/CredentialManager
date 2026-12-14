@@ -104,9 +104,13 @@ Resource | Action | Parameters | Output
 `POST /tokens/revokes` | Revoke a token (alternate) | body: token object | —
 `POST /tokens/validate` | Validate an identity token | body: token object | Decoded token
 `GET /tokens` | List tokens for a user | `token_hash`, `project_id`, `expires`, `states` (Nascent/Valid/Refreshed/Revoked/Expired), `limit` (1-200), `offset` | Token list
-`GET /tokens/revoke_list` | List revoked token hashes | `project_id` | Hash list
-`DELETE /tokens` | Delete all user tokens | — | —
-`DELETE /tokens/{token_hash}` | Delete specific token | path: `token_hash` | —
+`GET /tokens/revoke_list` | List revoked tokens as `sha256(token)` hex | `project_id` | Hash list
+`DELETE /tokens` | Delete all user tokens; revoked tokens are kept until they expire | — | Deleted and kept counts
+`DELETE /tokens/{token_hash}` | Delete specific token; 409 if it is revoked and not yet expired | path: `token_hash` | —
+
+`token_hash` is CM's own identifier for a token, used by `GET /tokens`, revoke and delete. The revoke list carries a
+different value: the SHA-256 hex digest of the token string exactly as issued (`hashlib.sha256(token.encode()).hexdigest()`),
+which is what a service checking a bearer token can compute.
 
 ### <a name="apicli"></a>CLI Token Flow
 
@@ -338,6 +342,21 @@ An existing deployment that keeps its current RSA signing key should place that 
 # bring up via docker-compose
 docker-compose up -d
 ```
+
+#### Upgrade notes
+
+**`Tokens.token_sha256` column.** The revoke list is built from a `token_sha256` column on the `Tokens` table. On
+every start CM runs, in one transaction under a Postgres advisory lock:
+
+```sql
+ALTER TABLE "Tokens" ADD COLUMN IF NOT EXISTS token_sha256 VARCHAR;
+CREATE INDEX IF NOT EXISTS "ix_Tokens_token_sha256" ON "Tokens" (token_sha256);
+```
+
+No manual step and no config change are needed; the statements do nothing once applied. The database user needs to
+own the `Tokens` table (it does if CM created it). Tokens issued before the upgrade have no value in the column, as
+CM never stores the token itself, so they are not in the revoke list; CM's own `/tokens/validate` still reports
+them as revoked. They age out within the maximum token lifetime (1512 hours).
 
 ### <a name="validate"></a>Validate Token issued by Credential Manager
 

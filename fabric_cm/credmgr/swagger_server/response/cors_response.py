@@ -111,6 +111,15 @@ def cors_404(details: str = None) -> JSONResponse:
     return cors_response(status_code=404, body=error_object, x_error=details)
 
 
+def cors_409(details: str = None) -> JSONResponse:
+    """
+    Return 409 - Conflict
+    """
+    errors = Status404NotFoundErrors(message="Conflict", details=details)
+    error_object = Status404NotFound([errors], status=409)
+    return cors_response(status_code=409, body=error_object, x_error=details)
+
+
 def cors_500(details: str = None) -> JSONResponse:
     """
     Return 500 - Internal Server Error
@@ -205,7 +214,7 @@ def cors_error(ex: Exception, log=None) -> JSONResponse:
             # status and the exception type only: these messages are built from
             # request and config values, and log lines are shipped off the host.
             log.info(f"Returning {code} to caller: {type(ex).__name__}")
-        by_code = {400: cors_400, 401: cors_401, 403: cors_403, 404: cors_404}
+        by_code = {400: cors_400, 401: cors_401, 403: cors_403, 404: cors_404, 409: cors_409}
         response = by_code.get(code, cors_500)(details=details)
         if getattr(ex, "refresh_token", None):
             # The caller's refresh token was exchanged before the request
