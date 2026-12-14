@@ -521,7 +521,7 @@ class OAuthCredMgr:
         @param user_email user email
         @param token_hash token hash
         """
-        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, token_hash=token_hash)
+        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, token_hash=token_hash, limit=None)
         if tokens is None:
             return
 
@@ -537,7 +537,8 @@ class OAuthCredMgr:
         @param user_id user uuid
         @param user_email user email
         """
-        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, expires=datetime.now(timezone.utc))
+        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, expires=datetime.now(timezone.utc),
+                                   limit=None)
         if tokens is None:
             return
 
