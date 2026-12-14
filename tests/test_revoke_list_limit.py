@@ -39,6 +39,7 @@ class FakeDb:
         states=None,
         offset=0,
         limit=5,
+        token_sha256=None,
     ):
         self.calls.append({"expires": expires, "states": states, "limit": limit})
         wanted = {
@@ -46,6 +47,7 @@ class FakeDb:
             "user_email": user_email,
             "project_id": project_id,
             "token_hash": token_hash,
+            "token_sha256": token_sha256,
         }
         rows = [
             dict(r)
