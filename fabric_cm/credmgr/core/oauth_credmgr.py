@@ -438,17 +438,27 @@ class OAuthCredMgr:
         if user_email is None and token_hash is None:
             raise OAuthCredMgrError(f"User Id/Email or Token Hash required")
 
-        # Facility Operator query all tokens
+        # Facility Operator query all tokens; otherwise query only this user's tokens
         if Utils.is_facility_operator(cookie=cookie, token=token):
-            tokens = self.get_tokens(token_hash=token_hash)
-        # Otherwise query only this user's tokens
+            scope = {}
         else:
-            tokens = self.get_tokens(token_hash=token_hash, user_email=user_email, project_id=project_id)
+            scope = {"user_email": user_email, "project_id": project_id}
+
+        tokens = self.get_tokens(token_hash=token_hash, **scope)
+        # Clients that hash the token themselves (fabrictestbed's TokenManager,
+        # fabric-cli --tokenhash) send sha256(token), not CM's PBKDF2 token_hash.
+        # Accept that too, with the same scoping. Tokens issued before
+        # token_sha256 existed can only be found by token_hash.
+        if (tokens is None or len(tokens) == 0) and token_hash is not None:
+            tokens = self.get_tokens(token_sha256=token_hash, **scope)
 
         if tokens is None or len(tokens) == 0:
             raise OAuthCredMgrError(http_error_code=NOT_FOUND,
                                     message=f"Token# {token_hash} not found!")
 
+        # Rows are keyed by token_hash, whichever hash the caller sent
+        if token_hash is not None:
+            token_hash = tokens[0].get(self.TOKEN_HASH)
         if tokens[0].get(self.STATE) == str(TokenState.Revoked):
             LOG.info(f"Token {token_hash} for user {tokens[0].get('user_email')}/{tokens[0].get('user_id')} "
                      f"is already revoked!")
@@ -491,19 +501,20 @@ class OAuthCredMgr:
 
     def get_tokens(self, *, user_id: str = None, user_email: str = None, project_id: str = None, token_hash: str = None,
                    expires: datetime = None, states: List[str] = None, offset: int = 0,
-                   limit: int = 5, query_all: bool = False) -> List[Dict[str, Any]]:
+                   limit: int = 5, query_all: bool = False, token_sha256: str = None) -> List[Dict[str, Any]]:
         """
         Get Tokens
         @return list of tokens
         """
-        if not query_all and project_id is None and user_id is None and user_email is None and token_hash is None:
+        if not query_all and project_id is None and user_id is None and user_email is None and token_hash is None \
+                and token_sha256 is None:
             raise OAuthCredMgrError(f"User Id/Email/Token Hash or Project Id required")
 
         self.delete_expired_tokens(user_email=user_email, user_id=user_id)
         tokens = DB_OBJ.get_tokens(user_id=user_id, user_email=user_email, project_id=project_id,
                                    token_hash=token_hash, expires=expires,
                                    states=TokenState.translate_list(states=states),
-                                   offset=offset, limit=limit)
+                                   offset=offset, limit=limit, token_sha256=token_sha256)
         now = datetime.now(timezone.utc)
         # Change the state from integer value to string
         for t in tokens:

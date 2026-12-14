@@ -1377,7 +1377,7 @@
           },
           "token": {
             "type": "string",
-            "description": "Refresh Token or Token Hash"
+            "description": "Refresh token, or for an identity token either its token_hash or sha256(token) as lowercase hex"
           }
         }
       },

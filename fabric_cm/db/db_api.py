@@ -186,13 +186,14 @@ class DbApi:
 
     def get_tokens(self, *, user_id: str = None, user_email: str = None, project_id: str = None,
                    token_hash: str = None, expires: datetime = None, states: List[int] = None,
-                   offset: int = 0, limit: int = 5) -> list:
+                   offset: int = 0, limit: int = 5, token_sha256: str = None) -> list:
         """
         Get tokens
         @param user_id      User Id
         @param user_email   User's email
         @param project_id   Project Id
         @param token_hash   Token hash
+        @param token_sha256 sha256 hex of the token as issued
         @param expires      Expiration Time
         @param states       list of states
         @param offset       offset
@@ -203,7 +204,7 @@ class DbApi:
         session = self.get_session()
         try:
             filter_dict = self.__create_token_filter(user_id=user_id, project_id=project_id, user_email=user_email,
-                                                     token_hash=token_hash)
+                                                     token_hash=token_hash, token_sha256=token_sha256)
 
             rows = session.query(Tokens).filter_by(**filter_dict)
 
@@ -228,7 +229,8 @@ class DbApi:
         return result
 
     @staticmethod
-    def __create_token_filter(*, user_id: str, user_email: str, project_id: str, token_hash: str) -> dict:
+    def __create_token_filter(*, user_id: str, user_email: str, project_id: str, token_hash: str,
+                              token_sha256: str = None) -> dict:
 
         filter_dict = {}
         if user_id is not None:
@@ -239,6 +241,8 @@ class DbApi:
             filter_dict['project_id'] = str(project_id)
         if token_hash is not None:
             filter_dict['token_hash'] = token_hash
+        if token_sha256 is not None:
+            filter_dict['token_sha256'] = token_sha256
         return filter_dict
 
     @staticmethod
