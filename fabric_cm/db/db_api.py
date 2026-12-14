@@ -27,9 +27,23 @@ from datetime import datetime
 from typing import List
 
 from fabric_cm.db import Base, Tokens, LlmKeys
-from sqlalchemy import create_engine, desc
+from sqlalchemy import create_engine, desc, text
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import scoped_session, sessionmaker
+
+
+# Columns added after the first release. create_all only creates missing
+# tables, never missing columns, so each one is added here. Every statement must
+# be safe to run on every start.
+SCHEMA_MIGRATIONS = (
+    'ALTER TABLE "Tokens" ADD COLUMN IF NOT EXISTS token_sha256 VARCHAR',
+    # Same name create_all gives the index on a fresh database.
+    'CREATE INDEX IF NOT EXISTS "ix_Tokens_token_sha256" ON "Tokens" (token_sha256)',
+)
+
+# Arbitrary, fixed key for pg_advisory_xact_lock, so that processes starting
+# together create and migrate the schema one at a time.
+SCHEMA_LOCK_KEY = 0x434D5343  # "CMSC"
 
 
 class DbApi:
@@ -68,9 +82,16 @@ class DbApi:
 
     def create_db(self):
         """
-        Create the database
+        Create the tables, then add any columns newer than the existing tables.
+
+        Runs in one transaction under an advisory lock: concurrent CREATE TABLE
+        or CREATE INDEX IF NOT EXISTS can otherwise fail on a duplicate name.
         """
-        Base.metadata.create_all(self.db_engine)
+        with self.db_engine.begin() as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SCHEMA_LOCK_KEY})
+            Base.metadata.create_all(conn)
+            for statement in SCHEMA_MIGRATIONS:
+                conn.execute(text(statement))
 
     def set_logger(self, logger):
         """
@@ -94,7 +115,8 @@ class DbApi:
             self.remove_session()
 
     def add_token(self, *, user_id: str, user_email: str, project_id: str, created_from: str, state: int,
-                  token_hash: str, created_at: datetime, expires_at: datetime, comment: str):
+                  token_hash: str, created_at: datetime, expires_at: datetime, comment: str,
+                  token_sha256: str = None):
         """
         Add a token
         @param user_id User ID
@@ -106,12 +128,14 @@ class DbApi:
         @param created_at creation time of the token
         @param expires_at expiration time of the token
         @param comment comment describing when token was created
+        @param token_sha256 sha256 hex of the token as issued; published in the revoke list
         """
         session = self.get_session()
         try:
             # Save the token in the database
             token_obj = Tokens(user_id=user_id, user_email=user_email, project_id=project_id,
                                created_from=created_from, state=state, token_hash=token_hash,
+                               token_sha256=token_sha256,
                                expires_at=expires_at, created_at=created_at, comment=comment)
             session.add(token_obj)
             session.commit()

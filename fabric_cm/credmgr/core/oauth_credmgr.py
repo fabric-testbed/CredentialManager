@@ -106,6 +106,7 @@ class OAuthCredMgr:
     CREATED_AT = "created_at"
     EXPIRES_AT = "expires_at"
     TOKEN_HASH = "token_hash"
+    TOKEN_SHA256 = "token_sha256"
     COMMENT = "comment"
     STATE = "state"
     CREATED_FROM = "created_from"
@@ -140,6 +141,21 @@ class OAuthCredMgr:
         salt = CONFIG_OBJ.get_vouch_secret().encode('utf-8')
         dk = hashlib.pbkdf2_hmac('sha256', token.encode('utf-8'), salt, iterations=100_000)
         return dk.hex()
+
+    @staticmethod
+    def compute_token_sha256(*, token: str) -> str:
+        """
+        sha256 hex of a token, as published in the revoke list.
+
+        Core API, Artifact Manager, Publication Tracker, the Orchestrator and
+        Ceph all check a bearer token against the revoke list by computing
+        hashlib.sha256(token.encode()).hexdigest(). That is the contract; do not
+        salt or stretch this value.
+
+        @param token compact JWS exactly as handed out
+        @return hex digest
+        """
+        return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
     def __generate_token_and_save_info(self, ci_logon_id_token: str, scope: str, remote_addr: str,
                                        comment: str = None, cookie: str = None, lifetime: int = 4,
@@ -198,8 +214,11 @@ class OAuthCredMgr:
                                          kid=signing_key.kid, pass_phrase=signing_key.pass_phrase,
                                          algorithm=signing_key.alg)
 
-            # Generate SHA256 hash
+            # CM's own key for the token, used by revoke, delete and get
             token_hash = self.__generate_token_hash(token=token)
+            # What the services that enforce revocation compute from the bearer
+            # token: sha256 of the exact compact JWS returned below as id_token
+            token_sha256 = self.compute_token_sha256(token=token)
 
             state = TokenState.Valid
             action = "create"
@@ -220,7 +239,7 @@ class OAuthCredMgr:
                              user_email=token_encoder.claims.get(self.EMAIL),
                              project_id=token_encoder.project_id, token_hash=token_hash, created_at=created_at,
                              expires_at=expires_at, state=state.value, created_from=remote_addr,
-                             comment=comment)
+                             comment=comment, token_sha256=token_sha256)
 
             log_event(token_hash=token_hash, action=action, project_id=token_encoder.project_id,
                       user_id=token_encoder.claims.get(self.UUID), user_email=token_encoder.claims.get(self.EMAIL))

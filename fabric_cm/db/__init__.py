@@ -43,6 +43,11 @@ class Tokens(Base):
     comment = Column(String, nullable=False)
     state = Column(Integer, nullable=False, index=True)
     token_hash = Column(String, nullable=False, index=True)
+    # sha256 hex of the compact JWS handed out as id_token. This is what the
+    # services that enforce revocation compute from the bearer token, so it is
+    # what the revoke list publishes. token_hash stays CM's own lookup key.
+    # NULL for rows created before the column existed.
+    token_sha256 = Column(String, nullable=True, index=True)
     created_from = Column(String, nullable=False)
     created_at = Column(TIMESTAMP(timezone=True), nullable=True)
     expires_at = Column(TIMESTAMP(timezone=True), nullable=True)
