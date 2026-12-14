@@ -456,7 +456,7 @@ class OAuthCredMgr:
         result = []
 
         tokens = self.get_tokens(project_id=project_id, user_email=user_email, user_id=user_id,
-                                 states=[str(TokenState.Revoked)], query_all=True)
+                                 states=[str(TokenState.Revoked)], query_all=True, limit=None)
         if tokens is None:
             return result
         for t in tokens:
