@@ -538,6 +538,7 @@ export default function StoragePage() {
   }
 
   if (storage.state === "disabled") return <StorageDisabled />;
+  if (storage.state === "unavailable") return <StorageDisabled unavailable />;
 
   if (!storageOn || !roleLoaded) {
     return (

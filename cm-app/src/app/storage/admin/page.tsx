@@ -530,6 +530,7 @@ export default function StorageAdminPage() {
 
   // ---- render -------------------------------------------------------------
   if (storageState === "disabled") return <StorageDisabled />;
+  if (storageState === "unavailable") return <StorageDisabled unavailable />;
   if (storageState === "loading" || !roleLoaded)
     return <div className="p-6 text-sm">Loading…</div>;
 

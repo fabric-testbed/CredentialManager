@@ -168,8 +168,8 @@ is not enabled in this environment" notice otherwise, without minting a token
 or calling `/api/storage`. `serviceProjectUuid` comes from the optional
 `STORAGE_SERVICE_PROJECT_UUID` (default: the production `Service - FABRIC Ceph`
 project, `6b8dd6eb-4b2b-4656-b3ee-ce61f91a12b4`), since alpha and beta have
-their own Core API databases. Both variables are read at container start; no
-rebuild is needed.
+their own Core API databases. Both variables are read at run time; changing either needs a
+container restart, not a rebuild.
 
 A cluster picker selects the region; each region is an independent Ceph
 deployment, so the same identity in two regions is two separate accounts.

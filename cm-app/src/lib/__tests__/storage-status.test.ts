@@ -23,6 +23,12 @@ describe("GET /api/storage-status", () => {
     expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 
+  it.each(["/", "///", " / "])("is disabled for slash-only STORAGE_API_URL %j", async (v) => {
+    vi.stubEnv("STORAGE_API_URL", v);
+    const { body } = await status();
+    expect(body.enabled).toBe(false);
+  });
+
   it("is enabled when STORAGE_API_URL is set, without revealing it", async () => {
     vi.stubEnv("STORAGE_API_URL", "https://ceph.example.test");
     vi.stubEnv("STORAGE_SERVICE_PROJECT_UUID", "");

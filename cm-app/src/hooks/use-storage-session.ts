@@ -72,9 +72,9 @@ export function useStorageSession(wanted: boolean) {
     if (!userId) throw new Error("Not logged in");
     const { data: projRes } = await getProjects(userId);
     const projects = projRes.results || [];
-    const wanted = getStorageProject();
+    const projectName = getStorageProject();
     const project =
-      projects.find((p: { name: string }) => p.name === wanted) ||
+      projects.find((p: { name: string }) => p.name === projectName) ||
       projects.find((p: { active: boolean }) => p.active);
     if (!project) throw new Error("No usable project found for a storage token");
     const { data: res } = await createIdToken(project.uuid, "all", 1, "storage-admin");
