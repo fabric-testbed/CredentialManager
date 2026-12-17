@@ -55,6 +55,7 @@ import {
 import { EffectiveAccess } from "@/components/storage/effective-access";
 import { PrincipalPicker, ProjectOption } from "@/components/storage/principal-picker";
 import { errorMessage, useStorageSession } from "@/hooks/use-storage-session";
+import StorageDisabled from "@/components/storage-disabled";
 import { useUserStatus } from "@/hooks/use-user-status";
 import { CephEntity } from "@/lib/ceph-caps";
 import {
@@ -138,7 +139,7 @@ function formatSize(bytes: number): string {
 export default function StorageAdminPage() {
   const { cmUserStatus } = useUserStatus();
   const active = cmUserStatus === "active";
-  const { isOperator, roleLoaded, clusters, cluster, setCluster, ensureToken } =
+  const { storageState, isOperator, roleLoaded, clusters, cluster, setCluster, ensureToken } =
     useStorageSession(active);
 
   const [principal, setPrincipal] = useState<Principal | null>(null);
@@ -528,7 +529,9 @@ export default function StorageAdminPage() {
   );
 
   // ---- render -------------------------------------------------------------
-  if (!roleLoaded) return <div className="p-6 text-sm">Loading…</div>;
+  if (storageState === "disabled") return <StorageDisabled />;
+  if (storageState === "loading" || !roleLoaded)
+    return <div className="p-6 text-sm">Loading…</div>;
 
   if (!isOperator) {
     return (

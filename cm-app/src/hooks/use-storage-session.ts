@@ -17,6 +17,7 @@ import { getStorageProject, isStorageProjectOwnerRole } from "@/lib/config";
 import { createIdToken } from "@/services/credential-manager-service";
 import { getPerson, getProjects } from "@/services/core-api-service";
 import { getClusterInfo } from "@/services/storage-service";
+import { useStorageStatus } from "@/hooks/use-storage-status";
 
 const TOKEN_LIFETIME_MS = 30 * 60 * 1000;
 
@@ -50,7 +51,11 @@ export function errorMessage(error: unknown, fallback: string): string {
   );
 }
 
-export function useStorageSession(enabled: boolean) {
+export function useStorageSession(wanted: boolean) {
+  // Storage must be on in this deployment before anything is minted or called.
+  const storage = useStorageStatus();
+  const enabled = wanted && storage.state === "enabled";
+  const serviceProjectUuid = storage.serviceProjectUuid;
   const [isOperator, setIsOperator] = useState(false);
   const [roleLoaded, setRoleLoaded] = useState(false);
   const [bastionLogin, setBastionLogin] = useState("");
@@ -93,7 +98,7 @@ export function useStorageSession(enabled: boolean) {
         const facilityAdmin = roles.some((r) =>
           ["facility-operators", "facility-operator", "Facility Operators"].includes(r.name)
         );
-        const serviceOwner = roles.some((r) => isStorageProjectOwnerRole(r.name));
+        const serviceOwner = roles.some((r) => isStorageProjectOwnerRole(r.name, serviceProjectUuid));
         setIsOperator(facilityAdmin || serviceOwner);
       } catch (ex) {
         toast.error(errorMessage(ex, "Failed to load your profile."));
@@ -104,7 +109,7 @@ export function useStorageSession(enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, serviceProjectUuid]);
 
   useEffect(() => {
     if (!enabled || !roleLoaded) return;
@@ -126,5 +131,5 @@ export function useStorageSession(enabled: boolean) {
     };
   }, [enabled, roleLoaded, ensureToken]);
 
-  return { isOperator, roleLoaded, bastionLogin, clusters, cluster, setCluster, ensureToken };
+  return { storageState: storage.state, isOperator, roleLoaded, bastionLogin, clusters, cluster, setCluster, ensureToken };
 }

@@ -161,6 +161,16 @@ environment"}` and makes no outbound request, so a deployment without Ceph
 The variable is read at run time, not build time: changing it needs a container
 restart but no rebuild.
 
+`GET /api/storage-status` reports `{"enabled", "serviceProjectUuid"}` to the UI
+(never the upstream URL). `enabled` is true iff `STORAGE_API_URL` is set; the
+Storage and Storage Admin links appear only then, and the pages show a "Storage
+is not enabled in this environment" notice otherwise, without minting a token
+or calling `/api/storage`. `serviceProjectUuid` comes from the optional
+`STORAGE_SERVICE_PROJECT_UUID` (default: the production `Service - FABRIC Ceph`
+project, `6b8dd6eb-4b2b-4656-b3ee-ce61f91a12b4`), since alpha and beta have
+their own Core API databases. Both variables are read at container start; no
+rebuild is needed.
+
 A cluster picker selects the region; each region is an independent Ceph
 deployment, so the same identity in two regions is two separate accounts.
 
@@ -176,11 +186,11 @@ Operators — FABRIC facility administrators and **owners** of the
 `Service - FABRIC Ceph` project — additionally get every bucket on the cluster,
 Create / Delete / Quota actions, and a panel to provision S3 accounts for
 project members. The distinction is computed by `isStorageProjectOwnerRole()`,
-which accepts only the `<uuid>-po` role, matching the Ceph Manager's own check.
+which accepts only the `<service-project-uuid>-po` role, matching the Ceph Manager's own check.
 The UI only hides what the server would refuse anyway — the API is the control,
 not the button.
 
-Controlled by `featureFlags.storage`.
+Enabled per deployment by `STORAGE_API_URL` (see above).
 
 ### <a name="pagellm"></a>LLM Tokens Page (`/llm`)
 - Create LLM API keys with model selection (multi-select with "Select All"), duration, and optional name/comment
@@ -199,7 +209,6 @@ Controlled by `featureFlags.storage`.
 | Flag | Default in git | Page |
 |---|---|---|
 | `llmTokens` | `false` | `/llm` |
-| `storage` | `true` | `/storage` |
 
 Deployments override these in their own checkout, so what is enabled in
 production will not necessarily match the defaults above.
@@ -207,7 +216,7 @@ production will not necessarily match the defaults above.
 ### Navigation
 - **FABRIC Tokens** link — always visible when logged in
 - **LLM Tokens** link — visible only when `featureFlags.llmTokens` is enabled
-- **Storage** link — visible only when `featureFlags.storage` is enabled
+- **Storage** link — visible only when `/api/storage-status` reports Storage enabled (`STORAGE_API_URL` set)
 
 ### Build Commands
 ```bash

@@ -24,15 +24,6 @@ export const apiConfig = {
     beta: "FABRIC-Storage",
     production: "FABRIC-Storage",
   },
-  // UUID of the "Service - FABRIC Ceph" project. The Ceph Manager treats owners
-  // of this project as operators, so the UI must recognise the same project to
-  // show the same controls. Project ownership appears in the Core API roles
-  // list as "<project-uuid>-po".
-  storageServiceProjectUuid: {
-    alpha: "6b8dd6eb-4b2b-4656-b3ee-ce61f91a12b4",
-    beta: "6b8dd6eb-4b2b-4656-b3ee-ce61f91a12b4",
-    production: "6b8dd6eb-4b2b-4656-b3ee-ce61f91a12b4",
-  },
 } as const;
 
 export type Environment = "alpha" | "beta" | "production";
@@ -61,25 +52,23 @@ export function getStorageProject(): string {
   return apiConfig.storageProject[getEnvironment()];
 }
 
-export function getStorageServiceProjectUuid(): string {
-  return apiConfig.storageServiceProjectUuid[getEnvironment()];
-}
-
 /**
  * True when `roleName` denotes ownership of the FABRIC Ceph service project.
  *
  * The Core API expresses project roles as `<project-uuid>-po` (owner) and
  * `<project-uuid>-pm` (member); only the owner suffix grants operator rights,
- * matching the Ceph Manager's `is_owner` check.
+ * matching the Ceph Manager's `is_owner` check. The service project's UUID comes
+ * from `/api/storage-status` (it differs per deployment), so it is passed in.
  */
-export function isStorageProjectOwnerRole(roleName: string): boolean {
-  if (!roleName) return false;
-  const uuid = getStorageServiceProjectUuid().toLowerCase();
-  return roleName.toLowerCase() === `${uuid}-po`;
+export function isStorageProjectOwnerRole(
+  roleName: string,
+  serviceProjectUuid: string
+): boolean {
+  if (!roleName || !serviceProjectUuid) return false;
+  return roleName.toLowerCase() === `${serviceProjectUuid.toLowerCase()}-po`;
 }
 
 // Feature flags — set to true to enable
 export const featureFlags = {
   llmTokens: false,
-  storage: true,
 } as const;

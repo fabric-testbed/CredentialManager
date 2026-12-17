@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import SpinnerFullPage from "@/components/spinner-full-page";
 import { useUserStatus } from "@/hooks/use-user-status";
+import { useStorageStatus } from "@/hooks/use-storage-status";
+import StorageDisabled from "@/components/storage-disabled";
 import { getPerson } from "@/services/core-api-service";
 import { createIdToken } from "@/services/credential-manager-service";
 import { getStorageProject, isStorageProjectOwnerRole } from "@/lib/config";
@@ -305,6 +307,9 @@ const DEFAULT_VOL = "CEPH-FS-01";
 
 export default function StoragePage() {
   const { cmUserStatus } = useUserStatus();
+  const storage = useStorageStatus();
+  const storageOn = storage.state === "enabled";
+  const serviceProjectUuid = storage.serviceProjectUuid;
 
   // Auth & role state
   const [isOperator, setIsOperator] = useState(false);
@@ -409,7 +414,7 @@ export default function StoragePage() {
 
   // Load role info
   useEffect(() => {
-    if (cmUserStatus !== "active") return;
+    if (cmUserStatus !== "active" || !storageOn) return;
     async function loadRole() {
       try {
         const userId = sessionStorage.getItem("cmUserID");
@@ -428,7 +433,7 @@ export default function StoragePage() {
             r.name === "Facility Operators"
         );
         const isCephProjectOwner = roles.some((r) =>
-          isStorageProjectOwnerRole(r.name)
+          isStorageProjectOwnerRole(r.name, serviceProjectUuid)
         );
         setIsOperator(isFacOp || isCephProjectOwner);
         setRoleLoaded(true);
@@ -439,7 +444,7 @@ export default function StoragePage() {
       }
     }
     loadRole();
-  }, [cmUserStatus]);
+  }, [cmUserStatus, storageOn, serviceProjectUuid]);
 
   // Load cluster info once role is loaded
   useEffect(() => {
@@ -532,7 +537,9 @@ export default function StoragePage() {
     );
   }
 
-  if (!roleLoaded) {
+  if (storage.state === "disabled") return <StorageDisabled />;
+
+  if (!storageOn || !roleLoaded) {
     return (
       <div className="w-full">
         <SpinnerFullPage showSpinner text="Loading user profile..." />

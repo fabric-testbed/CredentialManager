@@ -14,6 +14,7 @@
 import { useEffect, useState } from "react";
 
 import { isStorageProjectOwnerRole } from "@/lib/config";
+import { useStorageStatus } from "@/hooks/use-storage-status";
 import { getPerson } from "@/services/core-api-service";
 
 /**
@@ -36,7 +37,11 @@ const FACILITY_ROLES = [
   "Facility Operators",
 ];
 
-export function useStorageOperator(enabled: boolean): boolean {
+export function useStorageOperator(): boolean {
+  // Nothing to ask until Storage is known to be on here, and the service
+  // project UUID the role check needs comes with that answer.
+  const { state, serviceProjectUuid } = useStorageStatus();
+  const enabled = state === "enabled";
   const [isOperator, setIsOperator] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     const userId = sessionStorage.getItem("cmUserID");
@@ -61,7 +66,7 @@ export function useStorageOperator(enabled: boolean): boolean {
         const roles: Array<{ name: string }> = data.results?.[0]?.roles ?? [];
         const operator =
           roles.some((r) => FACILITY_ROLES.includes(r.name)) ||
-          roles.some((r) => isStorageProjectOwnerRole(r.name));
+          roles.some((r) => isStorageProjectOwnerRole(r.name, serviceProjectUuid));
         if (cancelled) return;
         sessionStorage.setItem(cacheKey(userId), String(operator));
         setIsOperator(operator);
@@ -73,7 +78,7 @@ export function useStorageOperator(enabled: boolean): boolean {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, serviceProjectUuid]);
 
   return isOperator;
 }
