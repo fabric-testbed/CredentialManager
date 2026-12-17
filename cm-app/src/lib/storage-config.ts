@@ -9,5 +9,5 @@
 export function getStorageApiBase(): string | null {
   const raw = process.env.STORAGE_API_URL?.trim();
   if (!raw) return null;
-  return raw.replace(/\/+$/, "");
+  return raw.replace(/\/+$/, "") || null;
 }

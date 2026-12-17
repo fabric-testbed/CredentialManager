@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { GET, POST } from "@/app/api/storage/[...path]/route";
+import { DELETE, GET, PATCH, POST, PUT } from "@/app/api/storage/[...path]/route";
 import { getStorageApiBase } from "../storage-config";
 
 const ctx = (path: string[]) => ({ params: Promise.resolve({ path }) });
@@ -18,21 +18,31 @@ describe("storage proxy", () => {
     vi.unstubAllEnvs();
   });
 
-  it.each([undefined, "", "   "])("answers 503 and sends nothing when STORAGE_API_URL is %j", async (v) => {
-    vi.stubEnv("STORAGE_API_URL", v as string);
-    if (v === undefined) delete process.env.STORAGE_API_URL;
-    const req = new NextRequest("http://cm.local/api/storage/cluster/info", {
-      headers: { Authorization: "Bearer secret" },
-    });
-    for (const handler of [GET, POST]) {
+  const METHODS = [
+    ["GET", GET, false],
+    ["POST", POST, true],
+    ["PUT", PUT, true],
+    ["PATCH", PATCH, true],
+    ["DELETE", DELETE, false],
+  ] as const;
+
+  for (const v of [undefined, "", "   ", "/", "///", " / "]) {
+    it.each(METHODS)(`%s answers 503 and sends nothing when STORAGE_API_URL is ${JSON.stringify(v)}`, async (method, handler, hasBody) => {
+      if (v === undefined) delete process.env.STORAGE_API_URL;
+      else vi.stubEnv("STORAGE_API_URL", v);
+      const req = new NextRequest("http://cm.local/api/storage/cluster/info", {
+        method,
+        headers: { Authorization: "Bearer secret" },
+        ...(hasBody ? { body: JSON.stringify({ a: 1 }) } : {}),
+      });
       const res = await handler(req, ctx(["cluster", "info"]));
       expect(res.status).toBe(503);
       expect(await res.json()).toEqual({
         detail: "Storage is not enabled in this environment",
       });
-    }
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  }
 
   it("forwards path, query and Authorization to the configured base", async () => {
     vi.stubEnv("STORAGE_API_URL", "http://ceph.test:9000/");
@@ -58,8 +68,8 @@ describe("storage proxy", () => {
 describe("getStorageApiBase", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("is null when unset or blank", () => {
-    vi.stubEnv("STORAGE_API_URL", "");
+  it.each(["", "  ", "/", "///", " / "])("is null for %j", (v) => {
+    vi.stubEnv("STORAGE_API_URL", v);
     expect(getStorageApiBase()).toBeNull();
   });
   it("strips trailing slashes and reads the env on each call", () => {

@@ -158,6 +158,8 @@ The Ceph Manager URL is runtime configuration: set `STORAGE_API_URL` in the
 empty the proxy answers `503 {"detail": "Storage is not enabled in this
 environment"}` and makes no outbound request, so a deployment without Ceph
 (alpha, beta) never forwards user tokens to another tier's Ceph Manager.
+The variable is read at run time, not build time: changing it needs a container
+restart but no rebuild.
 
 A cluster picker selects the region; each region is an independent Ceph
 deployment, so the same identity in two regions is two separate accounts.
