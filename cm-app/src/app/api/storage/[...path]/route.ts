@@ -1,12 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const STORAGE_API_URL =
-  process.env.STORAGE_API_URL || "https://ceph-mgr.fabric-testbed.net";
+import { getStorageApiBase } from "@/lib/storage-config";
 
 async function proxyRequest(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
+  // Fail closed: with no Ceph Manager configured, never forward a user's token
+  // anywhere. Read per request so the container's runtime env is what counts.
+  const base = getStorageApiBase();
+  if (!base) {
+    return NextResponse.json(
+      { detail: "Storage is not enabled in this environment" },
+      { status: 503 }
+    );
+  }
+
   const { path } = await params;
   // Sanitize path segments to prevent path traversal attacks
   const sanitizedPath = path
@@ -17,7 +26,7 @@ async function proxyRequest(
   }
   const targetPath = sanitizedPath.join("/");
   const searchParams = req.nextUrl.searchParams.toString();
-  const url = `${STORAGE_API_URL}/${targetPath}${searchParams ? "?" + searchParams : ""}`;
+  const url = `${base}/${targetPath}${searchParams ? "?" + searchParams : ""}`;
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",

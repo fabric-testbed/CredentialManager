@@ -68,6 +68,10 @@ services:
       dockerfile: Dockerfile
     image: fabrictestbed/cm-app:latest
     container_name: cm-app
+    # Storage (Ceph Manager) is OFF unless STORAGE_API_URL is set. Production
+    # must set it explicitly; alpha and beta have no Ceph and leave it unset.
+    #environment:
+    #  - STORAGE_API_URL=https://ceph-mgr.fabric-testbed.net
     networks:
       - frontend
       - backend
