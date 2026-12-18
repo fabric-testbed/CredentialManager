@@ -14,6 +14,7 @@
 import { useEffect, useState } from "react";
 
 import { isStorageProjectOwnerRole } from "@/lib/config";
+import { useStorageStatus } from "@/hooks/use-storage-status";
 import { getPerson } from "@/services/core-api-service";
 
 /**
@@ -26,8 +27,8 @@ import { getPerson } from "@/services/core-api-service";
  * avoid. Including the uuid means a different user simply cannot read the
  * previous user's answer, whatever logout forgets to clear.
  */
-function cacheKey(userId: string): string {
-  return `cmStorageOperator:${userId}`;
+function cacheKey(userId: string, serviceProjectUuid: string): string {
+  return `cmStorageOperator:${userId}:${serviceProjectUuid}`;
 }
 
 const FACILITY_ROLES = [
@@ -36,22 +37,31 @@ const FACILITY_ROLES = [
   "Facility Operators",
 ];
 
-export function useStorageOperator(enabled: boolean): boolean {
-  const [isOperator, setIsOperator] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    const userId = sessionStorage.getItem("cmUserID");
-    if (!userId) return false;
-    return sessionStorage.getItem(cacheKey(userId)) === "true";
-  });
+export function useStorageOperator(): boolean {
+  // Nothing to ask until Storage is known to be on here, and the service
+  // project UUID the role check needs comes with that answer.
+  const { state, serviceProjectUuid } = useStorageStatus();
+  const enabled = state === "enabled";
+  // The cache key includes the service project UUID, which is only known once
+  // the status arrives, so the cached answer is read here rather than in the
+  // initial state. `enabled` is true only on the client, after that fetch.
+  const userKey = enabled ? sessionStorage.getItem("cmUserID") : null;
+  const key = userKey ? cacheKey(userKey, serviceProjectUuid) : "";
+  const cached = key ? sessionStorage.getItem(key) : null;
+  const [fresh, setFresh] = useState<{ key: string; value: boolean } | null>(null);
+  const isOperator = fresh && fresh.key === key ? fresh.value : cached === "true";
 
   useEffect(() => {
     if (!enabled) return;
     // Cached for the session: the roles do not change mid-session, and the
-    // header would otherwise re-ask on every navigation. The initial state
-    // already read this, so there is nothing to set here - and setting state
-    // synchronously inside an effect is a lint error besides.
+    // header would otherwise re-ask on every navigation. The cached answer is
+    // read during render (see above), so there is nothing to set here.
     const cachedFor = sessionStorage.getItem("cmUserID");
-    if (cachedFor && sessionStorage.getItem(cacheKey(cachedFor)) !== null) return;
+    if (
+      cachedFor &&
+      sessionStorage.getItem(cacheKey(cachedFor, serviceProjectUuid)) !== null
+    )
+      return;
     let cancelled = false;
     (async () => {
       try {
@@ -61,19 +71,24 @@ export function useStorageOperator(enabled: boolean): boolean {
         const roles: Array<{ name: string }> = data.results?.[0]?.roles ?? [];
         const operator =
           roles.some((r) => FACILITY_ROLES.includes(r.name)) ||
-          roles.some((r) => isStorageProjectOwnerRole(r.name));
+          roles.some((r) => isStorageProjectOwnerRole(r.name, serviceProjectUuid));
         if (cancelled) return;
-        sessionStorage.setItem(cacheKey(userId), String(operator));
-        setIsOperator(operator);
+        const k = cacheKey(userId, serviceProjectUuid);
+        sessionStorage.setItem(k, String(operator));
+        setFresh({ key: k, value: operator });
       } catch {
         // A failed lookup hides the link rather than showing one that 401s.
-        if (!cancelled) setIsOperator(false);
+        if (!cancelled) {
+          const userId = sessionStorage.getItem("cmUserID");
+          if (userId)
+            setFresh({ key: cacheKey(userId, serviceProjectUuid), value: false });
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, serviceProjectUuid]);
 
   return isOperator;
 }

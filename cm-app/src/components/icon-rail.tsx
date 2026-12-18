@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { featureFlags } from "@/lib/config";
 import { useStorageOperator } from "@/hooks/use-storage-operator";
+import { useStorageStatus } from "@/hooks/use-storage-status";
 
 interface RailItem {
   name: string;
@@ -23,17 +24,19 @@ interface RailItem {
 // logged-in user, since every page on it needs a login.
 export default function IconRail() {
   const pathname = usePathname();
-  const isStorageOperator = useStorageOperator(true);
+  // Hidden until the status arrives, so the entries never flash in and out.
+  const storageEnabled = useStorageStatus().state === "enabled";
+  const isStorageOperator = useStorageOperator();
 
   const items: RailItem[] = [
     { name: "Tokens", path: "/", icon: ShieldCheck },
     ...(featureFlags.llmTokens
       ? [{ name: "LLM Tokens", path: "/llm", icon: Sparkles }]
       : []),
-    ...(featureFlags.storage
+    ...(storageEnabled
       ? [{ name: "Storage", path: "/storage", icon: HardDrive }]
       : []),
-    ...(featureFlags.storage && isStorageOperator
+    ...(storageEnabled && isStorageOperator
       ? [{ name: "Storage Admin", path: "/storage/admin", icon: DatabaseZap }]
       : []),
   ];
