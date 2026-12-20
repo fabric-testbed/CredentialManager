@@ -149,8 +149,17 @@ The frontend is a Next.js application located in `cm-app/`.
 
 Manages FABRIC's distributed Ceph storage. Unlike the other pages this one does
 not talk to Credmgr: it calls the **Ceph Manager** service
-(`https://ceph-mgr.fabric-testbed.net`, see `apiConfig.storageApiUrl`) through the
-`/api/storage` proxy route, authenticating with the user's FABRIC token.
+through the `/api/storage` proxy route, authenticating with the user's FABRIC token.
+
+The Ceph Manager URL is runtime configuration: set `STORAGE_API_URL` in the
+`cm-app` container's environment (see the commented example in
+`docker-compose.yml`), e.g. `STORAGE_API_URL=https://ceph-mgr.fabric-testbed.net`.
+**There is no default.** Production must set it explicitly; when it is unset or
+empty the proxy answers `503 {"detail": "Storage is not enabled in this
+environment"}` and makes no outbound request, so a deployment without Ceph
+(alpha, beta) never forwards user tokens to another tier's Ceph Manager.
+The variable is read at run time, not build time: changing it needs a container
+restart but no rebuild.
 
 A cluster picker selects the region; each region is an independent Ceph
 deployment, so the same identity in two regions is two separate accounts.
