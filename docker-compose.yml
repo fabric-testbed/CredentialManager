@@ -72,6 +72,9 @@ services:
     # must set it explicitly; alpha and beta have no Ceph and leave it unset.
     #environment:
     #  - STORAGE_API_URL=https://ceph-mgr.fabric-testbed.net
+    #  # Optional: UUID of the "Service - FABRIC Ceph" project whose owners are
+    #  # storage operators. Defaults to the production project's UUID.
+    #  - STORAGE_SERVICE_PROJECT_UUID=6b8dd6eb-4b2b-4656-b3ee-ce61f91a12b4
     networks:
       - frontend
       - backend
