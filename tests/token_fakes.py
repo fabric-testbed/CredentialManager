@@ -38,6 +38,7 @@ class FakeDb:
         offset=0,
         limit=5,
         token_sha256=None,
+        parent_token_hash=None,
     ):
         self.calls.append({"expires": expires, "states": states, "limit": limit})
         wanted = {
@@ -46,6 +47,7 @@ class FakeDb:
             "project_id": project_id,
             "token_hash": token_hash,
             "token_sha256": token_sha256,
+            "parent_token_hash": parent_token_hash,
         }
         rows = [
             # DbApi drops NULL columns from the dicts it returns

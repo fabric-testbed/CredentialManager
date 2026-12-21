@@ -39,6 +39,9 @@ SCHEMA_MIGRATIONS = (
     'ALTER TABLE "Tokens" ADD COLUMN IF NOT EXISTS token_sha256 VARCHAR',
     # Same name create_all gives the index on a fresh database.
     'CREATE INDEX IF NOT EXISTS "ix_Tokens_token_sha256" ON "Tokens" (token_sha256)',
+    'ALTER TABLE "Tokens" ADD COLUMN IF NOT EXISTS actor VARCHAR',
+    'ALTER TABLE "Tokens" ADD COLUMN IF NOT EXISTS parent_token_hash VARCHAR',
+    'CREATE INDEX IF NOT EXISTS "ix_Tokens_parent_token_hash" ON "Tokens" (parent_token_hash)',
 )
 
 # Arbitrary, fixed key for pg_advisory_xact_lock, so that processes starting
@@ -116,7 +119,7 @@ class DbApi:
 
     def add_token(self, *, user_id: str, user_email: str, project_id: str, created_from: str, state: int,
                   token_hash: str, created_at: datetime, expires_at: datetime, comment: str,
-                  token_sha256: str = None):
+                  token_sha256: str = None, actor: str = None, parent_token_hash: str = None):
         """
         Add a token
         @param user_id User ID
@@ -129,13 +132,16 @@ class DbApi:
         @param expires_at expiration time of the token
         @param comment comment describing when token was created
         @param token_sha256 sha256 hex of the token as issued; published in the revoke list
+        @param actor "agent" for an agent token; None for a user's own token
+        @param parent_token_hash token_hash of the token an agent token was derived from
         """
         session = self.get_session()
         try:
             # Save the token in the database
             token_obj = Tokens(user_id=user_id, user_email=user_email, project_id=project_id,
                                created_from=created_from, state=state, token_hash=token_hash,
-                               token_sha256=token_sha256,
+                               token_sha256=token_sha256, actor=actor,
+                               parent_token_hash=parent_token_hash,
                                expires_at=expires_at, created_at=created_at, comment=comment)
             session.add(token_obj)
             session.commit()
@@ -186,7 +192,8 @@ class DbApi:
 
     def get_tokens(self, *, user_id: str = None, user_email: str = None, project_id: str = None,
                    token_hash: str = None, expires: datetime = None, states: List[int] = None,
-                   offset: int = 0, limit: int = 5, token_sha256: str = None) -> list:
+                   offset: int = 0, limit: int = 5, token_sha256: str = None,
+                   parent_token_hash: str = None) -> list:
         """
         Get tokens
         @param user_id      User Id
@@ -194,6 +201,7 @@ class DbApi:
         @param project_id   Project Id
         @param token_hash   Token hash
         @param token_sha256 sha256 hex of the token as issued
+        @param parent_token_hash token_hash of the parent, to find its agent tokens
         @param expires      Expiration Time
         @param states       list of states
         @param offset       offset
@@ -204,7 +212,8 @@ class DbApi:
         session = self.get_session()
         try:
             filter_dict = self.__create_token_filter(user_id=user_id, project_id=project_id, user_email=user_email,
-                                                     token_hash=token_hash, token_sha256=token_sha256)
+                                                     token_hash=token_hash, token_sha256=token_sha256,
+                                                     parent_token_hash=parent_token_hash)
 
             rows = session.query(Tokens).filter_by(**filter_dict)
 
@@ -230,7 +239,7 @@ class DbApi:
 
     @staticmethod
     def __create_token_filter(*, user_id: str, user_email: str, project_id: str, token_hash: str,
-                              token_sha256: str = None) -> dict:
+                              token_sha256: str = None, parent_token_hash: str = None) -> dict:
 
         filter_dict = {}
         if user_id is not None:
@@ -243,6 +252,8 @@ class DbApi:
             filter_dict['token_hash'] = token_hash
         if token_sha256 is not None:
             filter_dict['token_sha256'] = token_sha256
+        if parent_token_hash is not None:
+            filter_dict['parent_token_hash'] = parent_token_hash
         return filter_dict
 
     @staticmethod

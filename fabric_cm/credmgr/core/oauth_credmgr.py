@@ -29,6 +29,7 @@ Module responsible for handling Credmgr REST API logic
 import base64
 import enum
 import hashlib
+import uuid
 from datetime import datetime, timezone, timedelta
 from enum import Enum
 from typing import List, Dict, Any, Tuple
@@ -44,7 +45,7 @@ from fabric_cm.credmgr.config import CONFIG_OBJ
 from fabric_cm.credmgr.logging import LOG, log_event
 from fabric_cm.credmgr.token.token_encoder import TokenEncoder
 from fabric_cm.credmgr.swagger_server import jwt_validator, signing_keys
-from fss_utils.jwt_manager import ValidateCode
+from fss_utils.jwt_manager import JWTManager, ValidateCode
 
 from http.client import INTERNAL_SERVER_ERROR, NOT_FOUND, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, CONFLICT
 
@@ -54,6 +55,21 @@ from ..common.utils import Utils
 
 # Maximum token lifetime: 9 weeks i.e. 1512 hours
 MAX_TOKEN_LIFETIME_IN_HOURS = 1512
+
+# Agent tokens (secure-agents spec 05 A4, minimal step). Claim names are
+# namespaced away from `scope`, which already carries "resource" or "service".
+AGENT_ACTOR = "agent"
+CLAIM_ACTOR = "actor"
+CLAIM_JTI = "jti"
+CLAIM_PARENT = "parent"
+CLAIM_AGENT_SCOPE = "agent_scope"
+AGENT_SCOPE_SLICES = "slices"
+AGENT_SCOPE_NEW = "new"
+MAX_AGENT_SCOPE_SLICES = 100
+# Below this the token would expire before an agent could use it
+MIN_AGENT_TOKEN_SECONDS = 60
+# Claims of the parent token that are not carried over to an agent token
+AGENT_DROPPED_CLAIMS = ("iat", "exp", "nbf", "jti", "id_token", CLAIM_ACTOR, CLAIM_PARENT, CLAIM_AGENT_SCOPE)
 
 
 # Defined in common.exceptions so the response layer can import it without
@@ -462,11 +478,160 @@ class OAuthCredMgr:
         if tokens[0].get(self.STATE) == str(TokenState.Revoked):
             LOG.info(f"Token {token_hash} for user {tokens[0].get('user_email')}/{tokens[0].get('user_id')} "
                      f"is already revoked!")
-            return
-        DB_OBJ.update_token(token_hash=token_hash, state=TokenState.Revoked.value)
+        else:
+            DB_OBJ.update_token(token_hash=token_hash, state=TokenState.Revoked.value)
 
-        log_event(token_hash=token_hash, action="revoke", project_id=tokens[0].get('project_id'),
-                  user_id=tokens[0].get('user_id'), user_email=tokens[0].get('user_email'))
+            log_event(token_hash=token_hash, action="revoke", project_id=tokens[0].get('project_id'),
+                      user_id=tokens[0].get('user_id'), user_email=tokens[0].get('user_email'))
+
+        self.__revoke_agent_tokens(parent_token_hash=tokens[0].get(self.TOKEN_HASH))
+
+    def __revoke_agent_tokens(self, *, parent_token_hash: str, user_email: str = None, user_id: str = None):
+        """
+        Revoke every agent token derived from a token. Runs even when the parent
+        was already revoked, so a cascade interrupted earlier is completed.
+        @param parent_token_hash token_hash of the parent token
+        @param user_email if given, only that user's agent tokens
+        @param user_id if given, only that user's agent tokens
+        """
+        if parent_token_hash is None:
+            return
+        children = DB_OBJ.get_tokens(parent_token_hash=parent_token_hash, user_email=user_email,
+                                     user_id=user_id, offset=None, limit=None)
+        for child in children:
+            if child.get(self.STATE) == TokenState.Revoked.value:
+                continue
+            DB_OBJ.update_token(token_hash=child.get(self.TOKEN_HASH), state=TokenState.Revoked.value)
+            log_event(token_hash=child.get(self.TOKEN_HASH), action="revoke_agent",
+                      project_id=child.get('project_id'), user_id=child.get('user_id'),
+                      user_email=child.get('user_email'))
+
+    @staticmethod
+    def __validate_agent_slices(slices: List[str]) -> List[str]:
+        """
+        Check the slice scope of an agent token: "new" (slices the agent creates)
+        or slice UUIDs. Returns them de-duplicated, in the order given.
+        """
+        if not slices:
+            raise OAuthCredMgrError("CredMgr: an agent token needs at least one slice in its scope",
+                                    http_error_code=BAD_REQUEST)
+        result = []
+        for s in slices:
+            s = str(s).strip()
+            if s != AGENT_SCOPE_NEW:
+                try:
+                    s = str(uuid.UUID(s))
+                except ValueError:
+                    raise OAuthCredMgrError(f"CredMgr: slice scope entry '{s}' is neither "
+                                            f"'{AGENT_SCOPE_NEW}' nor a slice UUID", http_error_code=BAD_REQUEST)
+            if s not in result:
+                result.append(s)
+        if len(result) > MAX_AGENT_SCOPE_SLICES:
+            raise OAuthCredMgrError(f"CredMgr: an agent token may name at most {MAX_AGENT_SCOPE_SLICES} slices",
+                                    http_error_code=BAD_REQUEST)
+        return result
+
+    def create_agent_token(self, *, parent_token: str, parent_claims: dict, slices: List[str],
+                           lifetime: int = 4, comment: str = None, remote_addr: str = None) -> Dict[str, str]:
+        """
+        Mint an agent token from a user's token (secure-agents spec 05 A4, minimal step).
+
+        The agent token carries the parent's identity and project claims, so the
+        services that accept FABRIC tokens today accept it unchanged, plus:
+          actor: "agent"
+          jti: a fresh id
+          parent: sha256 of the parent token (the hash on the revoke list)
+          agent_scope: {"slices": ["new" | <slice uuid>, ...]}
+        It expires no later than the parent, gets no refresh token, and is revoked
+        when the parent is. Nothing enforces agent_scope until the Orchestrator does.
+
+        @param parent_token the user's FABRIC token, already validated by the caller
+        @param parent_claims its verified claims
+        @param slices the slice scope: "new" and/or slice UUIDs
+        @param lifetime requested lifetime in hours; capped at the parent's expiry
+        @param comment comment
+        @param remote_addr remote address
+        @return the token record and the token itself, as for create_token
+        """
+        if parent_claims.get(CLAIM_ACTOR) == AGENT_ACTOR:
+            raise OAuthCredMgrError("CredMgr: an agent token cannot mint another agent token",
+                                    http_error_code=FORBIDDEN)
+
+        max_lifetime = CONFIG_OBJ.get_agent_token_max_lifetime()
+        if lifetime is None or lifetime < 1 or lifetime > max_lifetime:
+            raise OAuthCredMgrError(f"CredMgr: agent token lifetime must be between 1 and {max_lifetime} hours",
+                                    http_error_code=BAD_REQUEST)
+
+        slices = self.__validate_agent_slices(slices)
+
+        projects = parent_claims.get(self.PROJECTS) or []
+        project_id = projects[0].get(self.UUID) if projects else None
+        if project_id is None:
+            raise OAuthCredMgrError("CredMgr: the parent token names no project", http_error_code=BAD_REQUEST)
+
+        parent_exp = parent_claims.get("exp")
+        if parent_exp is None:
+            raise OAuthCredMgrError("CredMgr: the parent token has no expiry", http_error_code=BAD_REQUEST)
+
+        created_at = datetime.now(timezone.utc)
+        now_ts = int(created_at.timestamp())
+        # The signer reads its own clock a moment later and rounds down; the margin
+        # keeps the agent token's exp at or before the parent's
+        validity = min(int(parent_exp) - 2, now_ts + lifetime * 3600) - now_ts
+        if validity < MIN_AGENT_TOKEN_SECONDS:
+            raise OAuthCredMgrError("CredMgr: the parent token expires too soon to mint an agent token",
+                                    http_error_code=BAD_REQUEST)
+
+        claims = {k: v for k, v in parent_claims.items() if k not in AGENT_DROPPED_CLAIMS}
+        claims[CLAIM_ACTOR] = AGENT_ACTOR
+        claims[CLAIM_JTI] = str(uuid.uuid4())
+        claims[CLAIM_PARENT] = self.compute_token_sha256(token=parent_token)
+        claims[CLAIM_AGENT_SCOPE] = {AGENT_SCOPE_SLICES: slices}
+
+        signing_key = signing_keys.active
+        code, token_or_exception = JWTManager.encode_and_sign_with_private_key(
+            validity=validity, claims=claims, private_key_file_name=signing_key.private_key_file,
+            pass_phrase=signing_key.pass_phrase, kid=signing_key.kid, algorithm=signing_key.alg)
+        if code != ValidateCode.VALID:
+            LOG.error(f"Failed to encode the agent token: {token_or_exception}")
+            raise OAuthCredMgrError("CredMgr: failed to sign the agent token")
+        token = token_or_exception
+
+        expires_at = datetime.fromtimestamp(claims["exp"], tz=timezone.utc)
+        token_hash = self.__generate_token_hash(token=token)
+        if comment is None:
+            comment = "Agent token"
+
+        parent_token_hash = self.__generate_token_hash(token=parent_token)
+        DB_OBJ.add_token(user_id=claims.get(self.UUID), user_email=claims.get(self.EMAIL),
+                         project_id=project_id, token_hash=token_hash, created_at=created_at,
+                         expires_at=expires_at, state=TokenState.Valid.value,
+                         created_from=remote_addr or "unknown",
+                         comment=comment, token_sha256=self.compute_token_sha256(token=token),
+                         actor=AGENT_ACTOR, parent_token_hash=parent_token_hash)
+
+        # The parent was valid when the request was authenticated, but a revoke
+        # may have run since, and its cascade may have looked for children before
+        # this row existed. Re-read the parent now that the row is written: either
+        # that cascade sees this row, or this read sees the revoked parent.
+        parents = DB_OBJ.get_tokens(token_hash=parent_token_hash, offset=None, limit=None)
+        if not parents or parents[0].get(self.STATE) not in (TokenState.Valid.value, TokenState.Refreshed.value):
+            DB_OBJ.update_token(token_hash=token_hash, state=TokenState.Revoked.value)
+            log_event(token_hash=token_hash, action="revoke_agent", project_id=project_id,
+                      user_id=claims.get(self.UUID), user_email=claims.get(self.EMAIL))
+            raise OAuthCredMgrError("CredMgr: the parent token was revoked while the agent token was being minted",
+                                    http_error_code=UNAUTHORIZED)
+
+        log_event(token_hash=token_hash, action="create_agent", project_id=project_id,
+                  user_id=claims.get(self.UUID), user_email=claims.get(self.EMAIL))
+
+        return {self.TOKEN_HASH: token_hash,
+                self.CREATED_AT: created_at.strftime(OAuthCredMgr.TIME_FORMAT),
+                self.EXPIRES_AT: expires_at.strftime(OAuthCredMgr.TIME_FORMAT),
+                self.STATE: str(TokenState.Valid),
+                self.COMMENT: comment,
+                self.CREATED_FROM: remote_addr,
+                self.ID_TOKEN: token}
 
     def get_token_revoke_list(self, project_id: str, user_email: str = None, user_id: str = None) -> List[str]:
         """Get token revoke list i.e. list of revoked identity token hashes
@@ -570,6 +735,15 @@ class OAuthCredMgr:
         """
         Delete tokens. Revoked tokens that have not expired are kept until they
         expire, so they stay on the revoke list.
+
+        Agent tokens are revoked, never just deleted, while they are live: a live
+        agent token being deleted is revoked, and so are the agent tokens of
+        every token deleted. Both are then kept as revoked rows until they
+        expire, like any other revoked token.
+
+        A token's agent tokens are looked up after its own row is removed. An
+        agent token minted concurrently is then either found here, or its mint
+        finds the parent gone and revokes it (see create_agent_token).
         @param user_id user uuid
         @param user_email user email
         @param token_hash token hash
@@ -581,16 +755,34 @@ class OAuthCredMgr:
             return 0, 0
 
         now = datetime.now(timezone.utc)
+        for t in tokens:
+            if t.get('actor') == AGENT_ACTOR and t.get(self.STATE) != TokenState.Revoked.value and \
+                    (t.get(self.EXPIRES_AT) is None or t.get(self.EXPIRES_AT) >= now):
+                DB_OBJ.update_token(token_hash=t.get(self.TOKEN_HASH), state=TokenState.Revoked.value)
+                log_event(token_hash=t.get(self.TOKEN_HASH), action="revoke_agent", project_id=t.get('project_id'),
+                          user_id=t.get('user_id'), user_email=t.get('user_email'))
+        # Re-read: the revokes above changed the state of some of these rows
+        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, token_hash=token_hash, limit=None)
+
         deleted = 0
         kept = []
         for t in tokens:
             if self.__is_revoked_and_unexpired(t, now):
                 kept.append(t)
-                continue
-            DB_OBJ.remove_token(token_hash=t.get(self.TOKEN_HASH))
-            deleted += 1
-            log_event(token_hash=t.get(self.TOKEN_HASH), action="delete", project_id=t.get('project_id'),
-                      user_id=t.get('user_id'), user_email=t.get('user_email'))
+            else:
+                DB_OBJ.remove_token(token_hash=t.get(self.TOKEN_HASH))
+                deleted += 1
+                log_event(token_hash=t.get(self.TOKEN_HASH), action="delete", project_id=t.get('project_id'),
+                          user_id=t.get('user_id'), user_email=t.get('user_email'))
+            # After the removal above, never before it
+            self.__revoke_agent_tokens(parent_token_hash=t.get(self.TOKEN_HASH))
+
+        # The row may already be gone because an earlier delete removed it and
+        # then failed while revoking its agent tokens. Finish that cascade, so
+        # retrying the delete is enough. Scoped to the caller's own tokens by the
+        # same owner filters as the delete, and skipped when there are none.
+        if token_hash is not None and not tokens and (user_email is not None or user_id is not None):
+            self.__revoke_agent_tokens(parent_token_hash=token_hash, user_email=user_email, user_id=user_id)
 
         if token_hash is not None and len(kept):
             expires_at = kept[0].get(self.EXPIRES_AT)

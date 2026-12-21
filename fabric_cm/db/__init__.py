@@ -48,6 +48,11 @@ class Tokens(Base):
     # what the revoke list publishes. token_hash stays CM's own lookup key.
     # NULL for rows created before the column existed.
     token_sha256 = Column(String, nullable=True, index=True)
+    # "agent" for a token minted by /tokens/create_agent; NULL for a user's own token.
+    actor = Column(String, nullable=True)
+    # token_hash of the user's token an agent token was derived from. Revoking
+    # the parent revokes its agent tokens. NULL for a user's own token.
+    parent_token_hash = Column(String, nullable=True, index=True)
     created_from = Column(String, nullable=False)
     created_at = Column(TIMESTAMP(timezone=True), nullable=True)
     expires_at = Column(TIMESTAMP(timezone=True), nullable=True)

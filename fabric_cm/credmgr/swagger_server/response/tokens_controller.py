@@ -46,7 +46,8 @@ from fabric_cm.credmgr.swagger_server.models.token_post import TokenPost
 from fabric_cm.credmgr.swagger_server.response.constants import HTTP_METHOD_POST, TOKENS_REVOKE_URL, \
     TOKENS_REFRESH_URL, TOKENS_CREATE_URL, TOKENS_REVOKES_URL, HTTP_METHOD_GET, TOKENS_REVOKE_LIST_URL, \
     TOKENS_VALIDATE_URL, TOKENS_DELETE_URL, TOKENS_DELETE_TOKEN_HASH_URL, HTTP_METHOD_DELETE, \
-    TOKENS_CREATE_CLI_URL, TOKENS_CREATE_LLM_URL, TOKENS_DELETE_LLM_URL, TOKENS_LLM_KEYS_URL, TOKENS_LLM_MODELS_URL
+    TOKENS_CREATE_CLI_URL, TOKENS_CREATE_LLM_URL, TOKENS_DELETE_LLM_URL, TOKENS_LLM_KEYS_URL, TOKENS_LLM_MODELS_URL, \
+    TOKENS_CREATE_AGENT_URL
 from fabric_cm.credmgr.logging import LOG
 from fabric_cm.credmgr.swagger_server.response.cors_response import cors_200, cors_500, cors_400, cors_401, cors_error
 from fabric_cm.credmgr.config import CONFIG_OBJ
@@ -114,6 +115,37 @@ def tokens_create_post(request: Request, project_id: str, project_name: str, sco
         return cors_200(response_body=response)
     except Exception as ex:
         failure_counter.labels(HTTP_METHOD_POST, TOKENS_CREATE_URL).inc()
+        return cors_error(ex, LOG)
+
+
+def tokens_create_agent_post(request: Request, slices: list, lifetime: int = 4, comment: str = None,
+                             claims: dict = None):  # noqa: E501
+    """Mint an agent token from the caller's FABRIC token
+
+    :param request: FastAPI request
+    :param slices: slice scope, "new" and/or slice UUIDs
+    :param lifetime: lifetime in hours; never past the parent token's expiry
+    :param comment: Comment
+    :param claims: verified claims of the caller's token, with the token under id_token
+
+    :rtype: Tokens
+    """
+    received_counter.labels(HTTP_METHOD_POST, TOKENS_CREATE_AGENT_URL).inc()
+    if comment is not None and (len(comment) < 10 or len(comment) > 100):
+        return cors_400(details="Comment must be between 10 and 100 characters.")
+    try:
+        credmgr = OAuthCredMgr()
+        token_dict = credmgr.create_agent_token(parent_token=claims.get(OAuthCredMgr.ID_TOKEN),
+                                                parent_claims=claims, slices=slices, lifetime=lifetime,
+                                                comment=comment, remote_addr=_get_remote_addr(request))
+        response = Tokens()
+        response.data = [Token().from_dict(token_dict)]
+        response.size = 1
+        response.type = "token"
+        success_counter.labels(HTTP_METHOD_POST, TOKENS_CREATE_AGENT_URL).inc()
+        return cors_200(response_body=response)
+    except Exception as ex:
+        failure_counter.labels(HTTP_METHOD_POST, TOKENS_CREATE_AGENT_URL).inc()
         return cors_error(ex, LOG)
 
 
