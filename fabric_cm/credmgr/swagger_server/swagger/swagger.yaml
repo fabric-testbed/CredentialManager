@@ -762,7 +762,8 @@ paths:
         caller's identity and project, plus actor "agent", a jti, the sha256 of
         the parent token and agent_scope.slices. It expires no later than the
         parent, has no refresh token, cannot mint further agent tokens, and is
-        revoked when the parent is revoked.
+        revoked when the parent is revoked or deleted. Deleting a live agent
+        token revokes it; it stays on the revoke list until it expires.
       operationId: tokens_create_agent_post
       requestBody:
         required: true

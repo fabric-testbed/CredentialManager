@@ -236,3 +236,36 @@ def test_parent_revoked_during_minting_leaves_no_valid_agent_token(credmgr, db, 
     assert e.value.get_http_error_code() == 401
     (child,) = [r for r in db.rows if r.get("actor") == "agent"]
     assert child["state"] == TokenState.Revoked.value
+
+
+def _states(db):
+    return {r["token_hash"]: r["state"] for r in db.rows}
+
+
+def test_deleting_the_parent_revokes_and_keeps_its_agent_tokens(credmgr, db):
+    a = mint(credmgr)
+    credmgr.delete_tokens(token_hash=PARENT_HASH)
+
+    states = _states(db)
+    assert PARENT_HASH not in states
+    assert states[a["token_hash"]] == TokenState.Revoked.value
+    revoked = credmgr.get_token_revoke_list(project_id=PROJECT)
+    assert hashlib.sha256(a["id_token"].encode()).hexdigest() in revoked
+
+
+def test_deleting_all_tokens_keeps_live_agent_tokens_revoked(credmgr, db):
+    a = mint(credmgr)
+    deleted, kept = credmgr.delete_tokens(user_email=EMAIL)
+
+    assert (deleted, kept) == (1, 1)
+    assert _states(db) == {a["token_hash"]: TokenState.Revoked.value}
+
+
+def test_deleting_a_live_agent_token_revokes_it(credmgr, db):
+    a = mint(credmgr)
+    with pytest.raises(OAuthCredMgrError) as e:
+        credmgr.delete_tokens(token_hash=a["token_hash"])
+    assert e.value.get_http_error_code() == 409
+    states = _states(db)
+    assert states[a["token_hash"]] == TokenState.Revoked.value
+    assert states[PARENT_HASH] == TokenState.Valid.value

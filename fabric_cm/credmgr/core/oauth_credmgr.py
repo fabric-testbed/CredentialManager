@@ -732,6 +732,11 @@ class OAuthCredMgr:
         """
         Delete tokens. Revoked tokens that have not expired are kept until they
         expire, so they stay on the revoke list.
+
+        Agent tokens are revoked, never just deleted, while they are live: the
+        agent tokens of every token being deleted are revoked first, and so is
+        any live agent token being deleted itself. Both are then kept as revoked
+        rows until they expire, like any other revoked token.
         @param user_id user uuid
         @param user_email user email
         @param token_hash token hash
@@ -743,6 +748,17 @@ class OAuthCredMgr:
             return 0, 0
 
         now = datetime.now(timezone.utc)
+        for t in tokens:
+            self.__revoke_agent_tokens(parent_token_hash=t.get(self.TOKEN_HASH))
+        for t in tokens:
+            if t.get('actor') == AGENT_ACTOR and t.get(self.STATE) != TokenState.Revoked.value and \
+                    (t.get(self.EXPIRES_AT) is None or t.get(self.EXPIRES_AT) >= now):
+                DB_OBJ.update_token(token_hash=t.get(self.TOKEN_HASH), state=TokenState.Revoked.value)
+                log_event(token_hash=t.get(self.TOKEN_HASH), action="revoke_agent", project_id=t.get('project_id'),
+                          user_id=t.get('user_id'), user_email=t.get('user_email'))
+        # Re-read: the revokes above changed the state of some of these rows
+        tokens = DB_OBJ.get_tokens(user_email=user_email, user_id=user_id, token_hash=token_hash, limit=None)
+
         deleted = 0
         kept = []
         for t in tokens:

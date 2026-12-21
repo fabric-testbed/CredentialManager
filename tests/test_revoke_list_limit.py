@@ -40,6 +40,7 @@ class FakeDb:
         offset=0,
         limit=5,
         token_sha256=None,
+        parent_token_hash=None,
     ):
         self.calls.append({"expires": expires, "states": states, "limit": limit})
         wanted = {
@@ -48,6 +49,7 @@ class FakeDb:
             "project_id": project_id,
             "token_hash": token_hash,
             "token_sha256": token_sha256,
+            "parent_token_hash": parent_token_hash,
         }
         rows = [
             dict(r)
@@ -149,5 +151,6 @@ def test_delete_all_tokens_for_a_user_removes_every_row(credmgr):
     db = FakeDb(rows)
     with mock.patch.object(oauth_credmgr, "DB_OBJ", db):
         credmgr.delete_tokens(user_email="u@example.org")
-    assert [c["limit"] for c in db.calls] == [None]
+    # Every query, including the lookups for agent tokens, asks for all rows
+    assert db.calls and all(c["limit"] is None for c in db.calls)
     assert sorted(db.removed) == sorted(r["token_hash"] for r in rows)
