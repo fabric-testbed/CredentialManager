@@ -733,10 +733,14 @@ class OAuthCredMgr:
         Delete tokens. Revoked tokens that have not expired are kept until they
         expire, so they stay on the revoke list.
 
-        Agent tokens are revoked, never just deleted, while they are live: the
-        agent tokens of every token being deleted are revoked first, and so is
-        any live agent token being deleted itself. Both are then kept as revoked
-        rows until they expire, like any other revoked token.
+        Agent tokens are revoked, never just deleted, while they are live: a live
+        agent token being deleted is revoked, and so are the agent tokens of
+        every token deleted. Both are then kept as revoked rows until they
+        expire, like any other revoked token.
+
+        A token's agent tokens are looked up after its own row is removed. An
+        agent token minted concurrently is then either found here, or its mint
+        finds the parent gone and revokes it (see create_agent_token).
         @param user_id user uuid
         @param user_email user email
         @param token_hash token hash
@@ -748,8 +752,6 @@ class OAuthCredMgr:
             return 0, 0
 
         now = datetime.now(timezone.utc)
-        for t in tokens:
-            self.__revoke_agent_tokens(parent_token_hash=t.get(self.TOKEN_HASH))
         for t in tokens:
             if t.get('actor') == AGENT_ACTOR and t.get(self.STATE) != TokenState.Revoked.value and \
                     (t.get(self.EXPIRES_AT) is None or t.get(self.EXPIRES_AT) >= now):
@@ -764,11 +766,13 @@ class OAuthCredMgr:
         for t in tokens:
             if self.__is_revoked_and_unexpired(t, now):
                 kept.append(t)
-                continue
-            DB_OBJ.remove_token(token_hash=t.get(self.TOKEN_HASH))
-            deleted += 1
-            log_event(token_hash=t.get(self.TOKEN_HASH), action="delete", project_id=t.get('project_id'),
-                      user_id=t.get('user_id'), user_email=t.get('user_email'))
+            else:
+                DB_OBJ.remove_token(token_hash=t.get(self.TOKEN_HASH))
+                deleted += 1
+                log_event(token_hash=t.get(self.TOKEN_HASH), action="delete", project_id=t.get('project_id'),
+                          user_id=t.get('user_id'), user_email=t.get('user_email'))
+            # After the removal above, never before it
+            self.__revoke_agent_tokens(parent_token_hash=t.get(self.TOKEN_HASH))
 
         if token_hash is not None and len(kept):
             expires_at = kept[0].get(self.EXPIRES_AT)

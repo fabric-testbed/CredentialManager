@@ -269,3 +269,20 @@ def test_deleting_a_live_agent_token_revokes_it(credmgr, db):
     states = _states(db)
     assert states[a["token_hash"]] == TokenState.Revoked.value
     assert states[PARENT_HASH] == TokenState.Valid.value
+
+
+def test_agent_token_minted_during_parent_deletion_is_revoked(credmgr, db):
+    """A mint that inserts its row while DELETE is between reading the tokens
+    and removing the parent: the cascade runs after the removal and finds it."""
+    late = {}
+    remove = db.remove_token
+
+    def remove_then_race(*, token_hash):
+        if token_hash == PARENT_HASH and not late:
+            late.update(mint(credmgr))      # parent still present: the mint succeeds
+        remove(token_hash=token_hash)
+
+    with mock.patch.object(db, "remove_token", side_effect=remove_then_race):
+        credmgr.delete_tokens(token_hash=PARENT_HASH)
+
+    assert _states(db)[late["token_hash"]] == TokenState.Revoked.value
