@@ -751,6 +751,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/status_500_internal_server_error'
       x-openapi-router-controller: fabric_cm.credmgr.swagger_server.controllers.tokens_controller
+  /tokens/create_agent:
+    post:
+      tags:
+      - tokens
+      summary: Mint an agent token from the caller's token
+      description: |
+        Mint a token for an AI agent acting for the caller, from the caller's
+        FABRIC token in the Authorization header. The agent token carries the
+        caller's identity and project, plus actor "agent", a jti, the sha256 of
+        the parent token and agent_scope.slices. It expires no later than the
+        parent, has no refresh token, cannot mint further agent tokens, and is
+        revoked when the parent is revoked.
+      operationId: tokens_create_agent_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - slices
+              properties:
+                slices:
+                  type: array
+                  description: Slice scope; "new" for slices the agent creates, or slice UUIDs
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: string
+                lifetime:
+                  type: integer
+                  description: Lifetime in hours; capped at the parent token's expiry and at agent-token-max-lifetime
+                  minimum: 1
+                  default: 4
+                comment:
+                  type: string
+                  minLength: 10
+                  maxLength: 100
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/tokens'
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/status_400_bad_request'
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/status_401_unauthorized'
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/status_403_forbidden'
   /tokens/create_llm:
     post:
       tags:

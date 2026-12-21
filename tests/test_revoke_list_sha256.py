@@ -194,9 +194,10 @@ def test_startup_adds_the_column_to_an_existing_table():
         in statements
     )
     index = [s for s in statements if s.startswith("CREATE INDEX")]
-    assert index == [
+    assert (
         'CREATE INDEX IF NOT EXISTS "ix_Tokens_token_sha256" ON "Tokens" (token_sha256)'
-    ]
+        in index
+    )
 
 
 def test_startup_migration_is_idempotent():

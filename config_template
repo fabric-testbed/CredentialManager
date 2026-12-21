@@ -41,6 +41,8 @@ roles-list = facility-operators, project-leads
 facility-operators-role = facility-operators
 allowed-scopes = cf, mf, all
 max-llt-count-per-project = 5
+# Longest an agent token (POST /tokens/create_agent) may live, in hours; it never outlives its parent token
+agent-token-max-lifetime = 336
 llt-role-suffix = tk
 # Public base URL of this credential manager instance (used for safe redirects)
 base-url = https://cm.fabric-testbed.net

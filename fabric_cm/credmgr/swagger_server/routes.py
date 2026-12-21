@@ -5,7 +5,8 @@ from pydantic import BaseModel
 
 from fabric_cm.credmgr.core.oauth_credmgr import MAX_TOKEN_LIFETIME_IN_HOURS
 from fabric_cm.credmgr.swagger_server.response import tokens_controller, default_controller, version_controller
-from fabric_cm.credmgr.swagger_server.dependencies import get_login_claims, get_login_or_token_claims
+from fabric_cm.credmgr.swagger_server.dependencies import get_login_claims, get_login_or_token_claims, \
+    get_token_claims
 from fabric_cm.credmgr.swagger_server.models.request import Request as RequestModel
 from fabric_cm.credmgr.swagger_server.models.token_post import TokenPost
 
@@ -20,6 +21,12 @@ class RefreshTokenBody(BaseModel):
 class TokenPostBody(BaseModel):
     type: str
     token: str
+
+
+class AgentTokenBody(BaseModel):
+    slices: List[str]
+    lifetime: int = 4
+    comment: Optional[str] = None
 
 
 @router.get("/version")
@@ -43,6 +50,14 @@ def tokens_create_post(request: Request,
     return tokens_controller.tokens_create_post(
         request=request, project_id=project_id, project_name=project_name,
         scope=scope, lifetime=lifetime, comment=comment, claims=claims)
+
+
+@router.post("/tokens/create_agent")
+def tokens_create_agent_post(request: Request,
+                             body: AgentTokenBody,
+                             claims: dict = Depends(get_token_claims)):
+    return tokens_controller.tokens_create_agent_post(
+        request=request, slices=body.slices, lifetime=body.lifetime, comment=body.comment, claims=claims)
 
 
 # The spec (and 1.9.0) define DELETE /tokens/delete and /tokens/delete/{token_hash};

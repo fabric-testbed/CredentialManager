@@ -52,6 +52,7 @@ class Config:
     ALLOWED_SCOPES = 'allowed-scopes'
     MAX_LLT_CNT_PER_PROJECT = 'max-llt-count-per-project'
     FACILITY_OPERATOR_ROLE = 'facility-operators-role'
+    AGENT_TOKEN_MAX_LIFETIME = 'agent-token-max-lifetime'
     LLT_ROLE_SUFFIX = 'llt-role-suffix'
     BASE_URL = 'base-url'
     CORS_ALLOWED_ORIGINS = 'cors-allowed-origins'
@@ -314,6 +315,12 @@ class Config:
 
     def get_max_llt_per_project(self) -> int:
         return int(self._get_config_from_section(self.SECTION_RUNTIME, self.MAX_LLT_CNT_PER_PROJECT))
+
+    def get_agent_token_max_lifetime(self) -> int:
+        """Longest an agent token may live, in hours. Optional; defaults to two weeks,
+        the longest FABRIC slice lease. An agent token never outlives its parent either."""
+        value = self.config_parser.get(self.SECTION_RUNTIME, self.AGENT_TOKEN_MAX_LIFETIME, fallback=None)
+        return int(value) if value and value.strip() else 336
 
     def get_facility_operator_role(self) -> str:
         return self._get_config_from_section(self.SECTION_RUNTIME, self.FACILITY_OPERATOR_ROLE)

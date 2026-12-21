@@ -172,6 +172,24 @@ async def get_login_claims(request: Request) -> dict:
     return claims
 
 
+async def get_token_claims(request: Request) -> dict:
+    """FastAPI dependency: requires a FABRIC token in the Authorization header.
+
+    For operations derived from that token, such as minting an agent token. The
+    returned claims carry the raw token under "id_token".
+    """
+    if 'authorization' not in [h.casefold() for h in request.headers.keys()]:
+        details = 'Token required'
+        LOG.info(f"get_token_claims(): {details}")
+        raise HTTPException(status_code=401, detail=details)
+    claims = validate_authorization_token(request.headers.get('authorization'))
+    if not isinstance(claims, dict):
+        details = f'Token required : {claims}'
+        LOG.info(f"get_token_claims(): {details}")
+        raise HTTPException(status_code=401, detail=details)
+    return claims
+
+
 async def get_login_or_token_claims(request: Request) -> dict:
     """FastAPI dependency: accepts either Authorization header or vouch cookie."""
     if not _csrf_check(request):
