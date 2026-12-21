@@ -486,15 +486,17 @@ class OAuthCredMgr:
 
         self.__revoke_agent_tokens(parent_token_hash=tokens[0].get(self.TOKEN_HASH))
 
-    def __revoke_agent_tokens(self, *, parent_token_hash: str):
+    def __revoke_agent_tokens(self, *, parent_token_hash: str, user_email: str = None):
         """
         Revoke every agent token derived from a token. Runs even when the parent
         was already revoked, so a cascade interrupted earlier is completed.
         @param parent_token_hash token_hash of the parent token
+        @param user_email if given, only that user's agent tokens
         """
         if parent_token_hash is None:
             return
-        children = DB_OBJ.get_tokens(parent_token_hash=parent_token_hash, offset=None, limit=None)
+        children = DB_OBJ.get_tokens(parent_token_hash=parent_token_hash, user_email=user_email,
+                                     offset=None, limit=None)
         for child in children:
             if child.get(self.STATE) == TokenState.Revoked.value:
                 continue
@@ -773,6 +775,12 @@ class OAuthCredMgr:
                           user_id=t.get('user_id'), user_email=t.get('user_email'))
             # After the removal above, never before it
             self.__revoke_agent_tokens(parent_token_hash=t.get(self.TOKEN_HASH))
+
+        # The row may already be gone because an earlier delete removed it and
+        # then failed while revoking its agent tokens. Finish that cascade, so
+        # retrying the delete is enough. Scoped to the caller's own tokens.
+        if token_hash is not None and not tokens:
+            self.__revoke_agent_tokens(parent_token_hash=token_hash, user_email=user_email)
 
         if token_hash is not None and len(kept):
             expires_at = kept[0].get(self.EXPIRES_AT)

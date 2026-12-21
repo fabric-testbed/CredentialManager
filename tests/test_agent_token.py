@@ -286,3 +286,43 @@ def test_agent_token_minted_during_parent_deletion_is_revoked(credmgr, db):
         credmgr.delete_tokens(token_hash=PARENT_HASH)
 
     assert _states(db)[late["token_hash"]] == TokenState.Revoked.value
+
+
+def _fail_first_agent_revoke(db):
+    """update_token that fails once, on the first agent token it is asked to revoke."""
+    update = db.update_token
+    failed = []
+
+    def flaky(*, token_hash, state):
+        if token_hash != PARENT_HASH and not failed:
+            failed.append(token_hash)
+            raise RuntimeError("database went away")
+        update(token_hash=token_hash, state=state)
+    return mock.patch.object(db, "update_token", side_effect=flaky)
+
+
+def test_retrying_a_failed_parent_delete_revokes_its_agent_tokens(credmgr, db):
+    a = mint(credmgr)
+    with _fail_first_agent_revoke(db), pytest.raises(RuntimeError):
+        credmgr.delete_tokens(token_hash=PARENT_HASH, user_email=EMAIL)
+    # The parent's row is gone and the agent token is still valid
+    assert PARENT_HASH not in _states(db)
+    assert _states(db)[a["token_hash"]] == TokenState.Valid.value
+
+    credmgr.delete_tokens(token_hash=PARENT_HASH, user_email=EMAIL)
+    assert _states(db)[a["token_hash"]] == TokenState.Revoked.value
+
+
+def test_retry_cannot_revoke_another_users_agent_tokens(credmgr, db):
+    a = mint(credmgr)
+    db.remove_token(token_hash=PARENT_HASH)
+    credmgr.delete_tokens(token_hash=PARENT_HASH, user_email="other@example.org")
+    assert _states(db)[a["token_hash"]] == TokenState.Valid.value
+
+
+def test_retrying_a_failed_delete_all_revokes_agent_tokens(credmgr, db):
+    a = mint(credmgr)
+    with _fail_first_agent_revoke(db), pytest.raises(RuntimeError):
+        credmgr.delete_tokens(user_email=EMAIL)
+    credmgr.delete_tokens(user_email=EMAIL)
+    assert _states(db)[a["token_hash"]] == TokenState.Revoked.value
