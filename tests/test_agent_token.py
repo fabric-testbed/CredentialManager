@@ -326,3 +326,20 @@ def test_retrying_a_failed_delete_all_revokes_agent_tokens(credmgr, db):
         credmgr.delete_tokens(user_email=EMAIL)
     credmgr.delete_tokens(user_email=EMAIL)
     assert _states(db)[a["token_hash"]] == TokenState.Revoked.value
+
+
+def test_retry_is_scoped_by_user_id(credmgr, db):
+    a = mint(credmgr)
+    db.remove_token(token_hash=PARENT_HASH)
+    credmgr.delete_tokens(token_hash=PARENT_HASH, user_id="someone-else")
+    assert _states(db)[a["token_hash"]] == TokenState.Valid.value
+
+    credmgr.delete_tokens(token_hash=PARENT_HASH, user_id="user-uuid")
+    assert _states(db)[a["token_hash"]] == TokenState.Revoked.value
+
+
+def test_retry_without_an_owner_revokes_nothing(credmgr, db):
+    a = mint(credmgr)
+    db.remove_token(token_hash=PARENT_HASH)
+    credmgr.delete_tokens(token_hash=PARENT_HASH)
+    assert _states(db)[a["token_hash"]] == TokenState.Valid.value
