@@ -1327,6 +1327,13 @@ components:
         refresh_token:
           type: string
           description: Refresh Token
+        actor:
+          type: string
+          description: '"agent" for an agent token; absent for a user''s own token'
+        parent_token_hash:
+          type: string
+          description: token_hash of the token an agent token was minted from; absent
+            for a user's own token
     request:
       required:
       - refresh_token

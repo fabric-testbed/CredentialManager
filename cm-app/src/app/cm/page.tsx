@@ -62,6 +62,13 @@ interface TokenRecord {
   expires_at: string;
   state: string;
   created_from: string;
+  // Set only for an agent token (POST /tokens/create_agent)
+  actor?: string;
+  parent_token_hash?: string;
+}
+
+function isLive(token: TokenRecord): boolean {
+  return token.state !== "Revoked" && token.state !== "Expired";
 }
 
 const SCOPE_OPTIONS = [
@@ -551,7 +558,34 @@ export default function CredentialManagerPage() {
                       )}
                     </button>
                   </TableCell>
-                  <TableCell>{token.comment}</TableCell>
+                  <TableCell>
+                    {token.actor === "agent" && (
+                      <div className="flex items-center gap-2 mb-1">
+                        <Badge
+                          variant="outline"
+                          className="bg-fabric-info-bg text-fabric-info-fg"
+                          title="Agent token: minted for an AI agent from one of your tokens. It is revoked when its parent token is revoked."
+                        >
+                          Agent
+                        </Badge>
+                        {token.parent_token_hash && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyHash(token.parent_token_hash!)}
+                            className="font-mono text-xs text-fabric-ink-body hover:text-fabric-blue cursor-pointer"
+                            title="Parent token hash. Click to copy."
+                          >
+                            {hashCopied === token.parent_token_hash ? (
+                              <span className="text-fabric-success-fg">Copied!</span>
+                            ) : (
+                              `from ${token.parent_token_hash.slice(0, 8)}…`
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {token.comment}
+                  </TableCell>
                   <TableCell>{toLocaleTime(token.created_at)}</TableCell>
                   <TableCell>{toLocaleTime(token.expires_at)}</TableCell>
                   <TableCell>
@@ -564,7 +598,7 @@ export default function CredentialManagerPage() {
                   </TableCell>
                   <TableCell>{token.created_from}</TableCell>
                   <TableCell>
-                    {token.state !== "Revoked" && token.state !== "Expired" && (
+                    {isLive(token) && (
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button
@@ -581,6 +615,9 @@ export default function CredentialManagerPage() {
                             <AlertDialogDescription>
                               Are you sure you want to revoke this token? Any applications
                               using this token will lose access. This action cannot be undone.
+                              {/* Not a count: the list is paged, so it may not hold every agent token */}
+                              {token.actor !== "agent" &&
+                                " Any agent tokens minted from it are revoked too."}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
