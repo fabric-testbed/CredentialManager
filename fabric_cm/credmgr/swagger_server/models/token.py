@@ -14,7 +14,7 @@ class Token(Model):
 
     Do not edit the class manually.
     """
-    def __init__(self, token_hash: str=None, created_at: str=None, expires_at: str=None, state: str=None, created_from: str=None, comment: str=None, id_token: str=None, refresh_token: str=None):  # noqa: E501
+    def __init__(self, token_hash: str=None, created_at: str=None, expires_at: str=None, state: str=None, created_from: str=None, comment: str=None, id_token: str=None, refresh_token: str=None, actor: str=None, parent_token_hash: str=None):  # noqa: E501
         """Token - a model defined in Swagger
 
         :param token_hash: The token_hash of this Token.  # noqa: E501
@@ -33,6 +33,10 @@ class Token(Model):
         :type id_token: str
         :param refresh_token: The refresh_token of this Token.  # noqa: E501
         :type refresh_token: str
+        :param actor: The actor of this Token.  # noqa: E501
+        :type actor: str
+        :param parent_token_hash: The parent_token_hash of this Token.  # noqa: E501
+        :type parent_token_hash: str
         """
         self.swagger_types = {
             'token_hash': str,
@@ -42,7 +46,9 @@ class Token(Model):
             'created_from': str,
             'comment': str,
             'id_token': str,
-            'refresh_token': str
+            'refresh_token': str,
+            'actor': str,
+            'parent_token_hash': str
         }
 
         self.attribute_map = {
@@ -53,7 +59,9 @@ class Token(Model):
             'created_from': 'created_from',
             'comment': 'comment',
             'id_token': 'id_token',
-            'refresh_token': 'refresh_token'
+            'refresh_token': 'refresh_token',
+            'actor': 'actor',
+            'parent_token_hash': 'parent_token_hash'
         }
         self._token_hash = token_hash
         self._created_at = created_at
@@ -63,6 +71,8 @@ class Token(Model):
         self._comment = comment
         self._id_token = id_token
         self._refresh_token = refresh_token
+        self._actor = actor
+        self._parent_token_hash = parent_token_hash
 
     @classmethod
     def from_dict(cls, dikt) -> 'Token':
@@ -272,3 +282,49 @@ class Token(Model):
         """
 
         self._refresh_token = refresh_token
+
+    @property
+    def actor(self) -> str:
+        """Gets the actor of this Token.
+
+        "agent" for an agent token; absent for a user's own token  # noqa: E501
+
+        :return: The actor of this Token.
+        :rtype: str
+        """
+        return self._actor
+
+    @actor.setter
+    def actor(self, actor: str):
+        """Sets the actor of this Token.
+
+        "agent" for an agent token; absent for a user's own token  # noqa: E501
+
+        :param actor: The actor of this Token.
+        :type actor: str
+        """
+
+        self._actor = actor
+
+    @property
+    def parent_token_hash(self) -> str:
+        """Gets the parent_token_hash of this Token.
+
+        token_hash of the token an agent token was minted from  # noqa: E501
+
+        :return: The parent_token_hash of this Token.
+        :rtype: str
+        """
+        return self._parent_token_hash
+
+    @parent_token_hash.setter
+    def parent_token_hash(self, parent_token_hash: str):
+        """Sets the parent_token_hash of this Token.
+
+        token_hash of the token an agent token was minted from  # noqa: E501
+
+        :param parent_token_hash: The parent_token_hash of this Token.
+        :type parent_token_hash: str
+        """
+
+        self._parent_token_hash = parent_token_hash

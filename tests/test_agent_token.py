@@ -343,3 +343,20 @@ def test_retry_without_an_owner_revokes_nothing(credmgr, db):
     db.remove_token(token_hash=PARENT_HASH)
     credmgr.delete_tokens(token_hash=PARENT_HASH)
     assert _states(db)[a["token_hash"]] == TokenState.Valid.value
+
+
+def test_token_list_marks_agent_tokens_with_their_parent(db):
+    """GET /tokens shows actor and parent_token_hash, so the GUI can label agent tokens."""
+    with mock.patch.object(oauth_credmgr, "log_event"):
+        from fabric_cm.credmgr.swagger_server import dependencies
+        client = _client(parent_claims())
+        client.app.dependency_overrides[dependencies.get_login_or_token_claims] = lambda: parent_claims()
+        assert client.post("/credmgr/tokens/create_agent", json={"slices": ["new"]}).status_code == 200
+        response = client.get(f"/credmgr/tokens?project_id={PROJECT}&limit=200&offset=0")
+    assert response.status_code == 200, response.text
+    rows = {t["comment"]: t for t in response.json()["data"]}
+    parent = rows.pop("parent token")
+    (agent,) = rows.values()
+    assert "actor" not in parent and "parent_token_hash" not in parent
+    assert agent["actor"] == "agent"
+    assert agent["parent_token_hash"] == PARENT_HASH == parent["token_hash"]
