@@ -23,7 +23,7 @@
 # Author Komal Thareja (kthare10@renci.org)
 # Both images are pinned so that a rebuild of the same commit gives the same
 # image; Dependabot proposes the bumps (.github/dependabot.yml).
-FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 FROM python:3.13.18-trixie
 MAINTAINER Komal Thareja<komal.thareja@gmail.com>
