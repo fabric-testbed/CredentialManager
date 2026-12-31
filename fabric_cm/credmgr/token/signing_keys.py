@@ -35,19 +35,38 @@ through three stages, each a config change and a restart:
    releases fail on the first key they cannot parse as RSA.
 3. ``jwt-algorithm`` set to the ML-DSA algorithm. New tokens are signed with
    the ML-DSA key. RS256 tokens already issued stay valid until they expire.
+
+A signing key is replaced by configuring the new pair under a new kid and
+listing the old public key in ``jwt-retired-public-keys``. A retired key is
+published in /certs and verifies the tokens it signed, but never signs.
 """
+import base64
+import hashlib
+import json
+import logging
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import cryptography
 import jwt
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fss_utils.jwt_manager import JWTManager, ValidateCode
 
 from fabric_cm.credmgr.token import mldsa
 
 RS256 = "RS256"
 SUPPORTED_ALGORITHMS = (RS256,) + mldsa.ALGORITHMS
+
+# Verifiers refuse RSA keys shorter than this, so tokens signed with one are worthless
+MIN_RSA_KEY_BITS = 2048
+
+# The kid config_template used to ship. A deployment that kept the line
+# publishes a kid unrelated to its key, and shares it with every other
+# deployment that did the same.
+TEMPLATE_RSA_KID = "b415167211191e2e05b22b54b1d3b7667e764a747722185e722e52e146fe43aa"
+
+LOG = logging.getLogger(__name__)
 
 
 class SigningKeyError(Exception):
@@ -76,18 +95,117 @@ class SigningKeySet:
         return self._keys.get(kid)
 
     def jwks(self) -> dict:
-        """The published key set. The RSA key is always listed first: some
-        services verify against the first key in /certs rather than by kid."""
+        """The published key set. The RSA signing key is always listed first: some
+        services verify against the first key in /certs rather than by kid.
+        Any ML-DSA signing key follows, then the retired keys."""
         return {"keys": [key.jwk for key in self._keys.values()]}
 
 
-def _rsa_key(*, public_key_file: str, kid: str, private_key_file: str, pass_phrase: Optional[str]) -> SigningKey:
+def _b64url_uint(value: int) -> str:
+    raw = value.to_bytes((value.bit_length() + 7) // 8 or 1, "big")
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def rsa_thumbprint(public_key: rsa.RSAPublicKey) -> str:
+    """RFC 7638 thumbprint of an RSA public key: SHA-256 over its e, kty and n JWK members."""
+    numbers = public_key.public_numbers()
+    required = {"e": _b64url_uint(numbers.e), "kty": "RSA", "n": _b64url_uint(numbers.n)}
+    canonical = json.dumps(required, sort_keys=True, separators=(",", ":"))
+    return base64.urlsafe_b64encode(hashlib.sha256(canonical.encode("utf-8")).digest()).rstrip(b"=").decode("ascii")
+
+
+def _load_public_key(public_key_file: str, *, setting: str) -> Any:
+    try:
+        with open(public_key_file, "rb") as fh:
+            return serialization.load_pem_public_key(fh.read())
+    except Exception as e:
+        raise SigningKeyError(f"Unable to load the {setting} public key {public_key_file}: {e}")
+
+
+def _rsa_jwk(*, public_key_file: str, kid: str) -> dict:
     code, jwk_or_exception = JWTManager.encode_jwk(key_file_name=public_key_file, kid=kid, alg=RS256)
     if code != ValidateCode.VALID:
         raise SigningKeyError(f"Failed to encode the RSA JWK from {public_key_file}: {jwk_or_exception}")
-    return SigningKey(kid=kid, alg=RS256, jwk=jwk_or_exception,
-                      public_key=jwt.algorithms.RSAAlgorithm.from_jwk(jwk_or_exception),
+    return jwk_or_exception
+
+
+def _rsa_key(*, public_key_file: str, kid: Optional[str], private_key_file: str,
+             pass_phrase: Optional[str], logger: logging.Logger = LOG) -> SigningKey:
+    public_key = _load_public_key(public_key_file, setting="jwt-public-key")
+    if not isinstance(public_key, rsa.RSAPublicKey):
+        raise SigningKeyError(f"jwt-public-key {public_key_file} is not an RSA public key")
+    if public_key.key_size < MIN_RSA_KEY_BITS:
+        raise SigningKeyError(f"jwt-public-key {public_key_file} is a {public_key.key_size}-bit RSA key; "
+                              f"signing keys must be at least {MIN_RSA_KEY_BITS} bits")
+
+    # A private key that does not match the published one would sign tokens
+    # nobody can verify. Find that out now rather than from every consumer.
+    try:
+        with open(private_key_file, "rb") as fh:
+            private_key = serialization.load_pem_private_key(
+                fh.read(), password=pass_phrase.encode("utf-8") if pass_phrase else None)
+    except Exception as e:
+        raise SigningKeyError(f"Unable to load the RSA private key jwt-private-key {private_key_file}: {e}")
+    if not isinstance(private_key, rsa.RSAPrivateKey) or \
+            private_key.public_key().public_numbers() != public_key.public_numbers():
+        raise SigningKeyError("jwt-private-key and jwt-public-key are not a pair")
+
+    if kid == TEMPLATE_RSA_KID:
+        # Not refused: tokens already issued name this kid, and changing it
+        # would make every one of them unverifiable.
+        logger.warning("jwt-public-key-kid is the value config_template used to ship, not one derived from this key. "
+                    "Other deployments may publish the same kid for a different key. Leave it in place while "
+                    "tokens signed under it are outstanding; give the next signing key its own kid "
+                    "(leave jwt-public-key-kid blank to use the key's RFC 7638 thumbprint).")
+    # An explicitly configured kid wins: outstanding tokens name it in their header
+    kid = kid or rsa_thumbprint(public_key)
+
+    jwk = _rsa_jwk(public_key_file=public_key_file, kid=kid)
+    return SigningKey(kid=kid, alg=RS256, jwk=jwk, public_key=jwt.algorithms.RSAAlgorithm.from_jwk(jwk),
                       private_key_file=private_key_file, pass_phrase=pass_phrase)
+
+
+def _retired_key(*, public_key_file: str, kid: Optional[str]) -> SigningKey:
+    """A key that used to sign: published and used to verify, never to sign.
+    It has no private key, and none is asked for."""
+    public_key = _load_public_key(public_key_file, setting="retired")
+    if isinstance(public_key, rsa.RSAPublicKey):
+        kid = kid or rsa_thumbprint(public_key)
+        jwk = _rsa_jwk(public_key_file=public_key_file, kid=kid)
+        return SigningKey(kid=kid, alg=RS256, jwk=jwk, public_key=jwt.algorithms.RSAAlgorithm.from_jwk(jwk))
+
+    alg = mldsa.algorithm_for_key(public_key)
+    if alg is None:
+        raise SigningKeyError(f"Retired key {public_key_file} is neither an RSA nor an ML-DSA public key")
+    if not mldsa.is_supported():
+        raise SigningKeyError(f"Retired key {public_key_file} is an ML-DSA key, but ML-DSA is not available with "
+                              f"cryptography {cryptography.__version__} (needs >= 48 built against OpenSSL >= 3.5)")
+    jwk = mldsa.to_jwk(public_key)
+    kid = kid or mldsa.thumbprint(jwk)
+    jwk.update({"kid": kid, "use": "sig"})
+    return SigningKey(kid=kid, alg=alg, jwk=jwk, public_key=public_key)
+
+
+def parse_retired_keys(value: Optional[str]) -> List[Tuple[Optional[str], str]]:
+    """Split jwt-retired-public-keys into (kid, path) pairs.
+
+    Entries are comma separated, each ``kid=path`` or just ``path``. The kid has
+    to be the one the key was published under while it signed; without one the
+    key's RFC 7638 thumbprint is used, which is right only if that was its kid.
+    """
+    entries = []
+    for entry in (value or "").split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        kid, separator, path = entry.partition("=")
+        if not separator:
+            kid, path = None, entry
+        kid, path = (kid.strip() if kid is not None else None), path.strip()
+        if not path or kid == "":
+            raise SigningKeyError(f"Malformed jwt-retired-public-keys entry '{entry}'; expected kid=path or path")
+        entries.append((kid, path))
+    return entries
 
 
 def _pq_key(*, public_key_file: str, kid: Optional[str], private_key_file: Optional[str],
@@ -129,7 +247,7 @@ def _pq_key(*, public_key_file: str, kid: Optional[str], private_key_file: Optio
                       private_key_file=private_key_file, pass_phrase=pass_phrase)
 
 
-def load_signing_keys(config) -> SigningKeySet:
+def load_signing_keys(config, logger: logging.Logger = LOG) -> SigningKeySet:
     """Build the key set from the [jwt] section. Raises SigningKeyError rather
     than start with keys that would issue tokens no one can validate."""
     algorithm = config.get_jwt_algorithm()
@@ -139,7 +257,7 @@ def load_signing_keys(config) -> SigningKeySet:
 
     rsa = _rsa_key(public_key_file=config.get_jwt_public_key(), kid=config.get_jwt_public_key_kid(),
                    private_key_file=config.get_jwt_private_key(),
-                   pass_phrase=config.get_jwt_private_key_pass_phrase())
+                   pass_phrase=config.get_jwt_private_key_pass_phrase(), logger=logger)
     keys = {rsa.kid: rsa}
     active_kid = rsa.kid
 
@@ -159,5 +277,13 @@ def load_signing_keys(config) -> SigningKeySet:
                 raise SigningKeyError(f"jwt-algorithm is {algorithm} but jwt-pq-public-key is an {pq.alg} key")
             active_kid = pq.kid
         keys[pq.kid] = pq
+
+    # Retired keys go last: the active RSA key has to stay first in /certs
+    for kid, public_key_file in parse_retired_keys(config.get_jwt_retired_public_keys()):
+        retired = _retired_key(public_key_file=public_key_file, kid=kid)
+        if retired.kid in keys:
+            raise SigningKeyError(f"Retired key {public_key_file} has kid '{retired.kid}', which another key "
+                                  f"already uses; every published key needs its own kid")
+        keys[retired.kid] = retired
 
     return SigningKeySet(keys=keys, active_kid=active_kid)

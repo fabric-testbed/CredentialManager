@@ -53,6 +53,7 @@ class Config:
     MAX_LLT_CNT_PER_PROJECT = 'max-llt-count-per-project'
     FACILITY_OPERATOR_ROLE = 'facility-operators-role'
     AGENT_TOKEN_MAX_LIFETIME = 'agent-token-max-lifetime'
+    MAX_TOKEN_SIZE = 'max-token-size'
     LLT_ROLE_SUFFIX = 'llt-role-suffix'
     BASE_URL = 'base-url'
     CORS_ALLOWED_ORIGINS = 'cors-allowed-origins'
@@ -91,6 +92,7 @@ class Config:
     JWT_PQ_PUBLIC_KEY_KID = 'jwt-pq-public-key-kid'
     JWT_PQ_PRIVATE_KEY = 'jwt-pq-private-key'
     JWT_PQ_PRIVATE_KEY_PASS_PHRASE = 'jwt-pq-pass-phrase'
+    JWT_RETIRED_PUBLIC_KEYS = 'jwt-retired-public-keys'
 
     # Database Parameters
     DB_USER = "db-user"
@@ -193,8 +195,9 @@ class Config:
     def get_jwt_public_key(self) -> str:
         return self._get_config_from_section(self.SECTION_JWT, self.JWT_PUBLIC_KEY)
 
-    def get_jwt_public_key_kid(self) -> str:
-        return self._get_config_from_section(self.SECTION_JWT, self.JWT_PUBLIC_KEY_KID)
+    def get_jwt_public_key_kid(self):
+        """Key id of the RSA signing key. Optional; None means the key's RFC 7638 thumbprint."""
+        return self._get_optional_jwt_config(self.JWT_PUBLIC_KEY_KID)
 
     def get_jwt_private_key(self) -> str:
         return self._get_config_from_section(self.SECTION_JWT, self.JWT_PRIVATE_KEY)
@@ -221,6 +224,10 @@ class Config:
 
     def get_jwt_pq_private_key_pass_phrase(self):
         return self._get_optional_jwt_config(self.JWT_PQ_PRIVATE_KEY_PASS_PHRASE)
+
+    def get_jwt_retired_public_keys(self):
+        """Public keys that no longer sign but are still published, as kid=path entries."""
+        return self._get_optional_jwt_config(self.JWT_RETIRED_PUBLIC_KEYS)
 
     def get_oauth_provider(self) -> str:
         return self._get_config_from_section(self.SECTION_OAUTH, self.PROVIDER)
@@ -321,6 +328,12 @@ class Config:
         the longest FABRIC slice lease. An agent token never outlives its parent either."""
         value = self.config_parser.get(self.SECTION_RUNTIME, self.AGENT_TOKEN_MAX_LIFETIME, fallback=None)
         return int(value) if value and value.strip() else 336
+
+    def get_max_token_size(self) -> int:
+        """Longest token that may be issued, in characters of the compact JWS. Optional;
+        the default leaves room for "Authorization: Bearer " inside a 32k header buffer."""
+        value = self.config_parser.get(self.SECTION_RUNTIME, self.MAX_TOKEN_SIZE, fallback=None)
+        return int(value) if value and value.strip() else 30000
 
     def get_facility_operator_role(self) -> str:
         return self._get_config_from_section(self.SECTION_RUNTIME, self.FACILITY_OPERATOR_ROLE)

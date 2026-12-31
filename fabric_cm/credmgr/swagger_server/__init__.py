@@ -25,7 +25,7 @@ jwt_validator = JWTValidator(url=CILOGON_CERTS,
 # The keys Fabric tokens are signed with: always RSA, and an ML-DSA key once
 # one is configured. See fabric_cm.credmgr.token.signing_keys for the rollout.
 try:
-    signing_keys = load_signing_keys(CONFIG_OBJ)
+    signing_keys = load_signing_keys(CONFIG_OBJ, logger=LOG)
 except Exception as e:
     LOG.error(f"Failed to load the token signing keys: {e}")
     raise

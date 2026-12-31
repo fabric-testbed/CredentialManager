@@ -21,7 +21,11 @@
 # SOFTWARE.
 #
 # Author Komal Thareja (kthare10@renci.org)
-FROM python:3.13
+# Both images are pinned so that a rebuild of the same commit gives the same
+# image; Dependabot proposes the bumps (.github/dependabot.yml).
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
+
+FROM python:3.13.18-trixie
 MAINTAINER Komal Thareja<komal.thareja@gmail.com>
 
 RUN mkdir -p /usr/src/app
@@ -33,7 +37,15 @@ WORKDIR /usr/src/app
 
 COPY . /usr/src/app/
 
-RUN pip3 install .
+# Install exactly what uv.lock names, transitive dependencies included, each
+# checked against its hash, and then this package without resolving anything.
+# --frozen fails the build, rather than re-resolving, if uv.lock is missing.
+COPY --from=uv /uv /usr/local/bin/uv
+RUN uv export --frozen --no-dev --no-emit-project --format requirements-txt -o /tmp/requirements.txt \
+    && pip3 install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
+    && pip3 install --no-cache-dir --no-deps . \
+    && pip3 check \
+    && rm /tmp/requirements.txt /usr/local/bin/uv
 
 # Install gosu for dropping privileges after fixing bind-mount permissions
 RUN apt-get update && apt-get install -y --no-install-recommends gosu && rm -rf /var/lib/apt/lists/*

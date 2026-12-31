@@ -15,18 +15,26 @@ dynamic = ["version"]
 keywords = ["Swagger", "Fabric Credential Manager API"]
 
 requires-python = '>=3.11'
+# Every package the code imports directly is listed here, with a floor where the
+# code needs one. The exact versions an image is built with, transitive ones
+# included, are in uv.lock; see "Dependencies" in the README to refresh it.
 dependencies = [
     "requests",
     "requests_oauthlib",
+    "oauthlib",
     "fastapi>=0.115.0",
+    "pydantic>=2",
     "uvicorn[standard]>=0.30.0",
     "python_dateutil",
     "setuptools",
     "ldap3",
     "prometheus_client",
+    # Token signing and verification. ML-DSA needs cryptography >= 48; the
+    # algorithms are registered with PyJWT (jwt.register_algorithm); fss_utils
+    # signs with an explicit algorithm and understands AKP keys from 1.8.0.
     "cryptography>=48",
-    "authlib",
-    "fabric_fss_utils",
+    "PyJWT>=2.15",
+    "fabric_fss_utils>=1.8.0",
     "psycopg2-binary",
     "sqlalchemy",
     ]
