@@ -20,7 +20,7 @@ from fss_utils.jwt_manager import JWTManager, ValidateCode
 
 from fabric_cm.credmgr.swagger_server.models.jwks import Jwks
 from fabric_cm.credmgr.swagger_server.response.cors_response import _serialize
-from fabric_cm.credmgr.token import mldsa
+from fabric_cm.credmgr.token import mldsa, signing_keys
 from fabric_cm.credmgr.token.signing_keys import (SigningKeyError, TEMPLATE_RSA_KID, load_signing_keys,
                                                   parse_retired_keys, rsa_thumbprint)
 
@@ -47,7 +47,6 @@ def keys():
         "pq65-other": crypto_mldsa.MLDSA65PrivateKey.generate(),
         "pq87": crypto_mldsa.MLDSA87PrivateKey.generate(),
         "rsa-other": rsa.generate_private_key(public_exponent=65537, key_size=2048),
-        "rsa-1024": rsa.generate_private_key(public_exponent=65537, key_size=1024),
     }
     files = {name: _write_pair(directory, name, key) for name, key in made.items()}
     files["pq65-encrypted"] = _write_pair(directory, "pq65-encrypted", made["pq65"], pass_phrase="s3cret")
@@ -193,7 +192,6 @@ def test_pq_kid_defaults_to_the_jwk_thumbprint(keys):
     (dict(rsa_private="rsa-encrypted", rsa_pass_phrase="wrong"), "Unable to load the RSA private key"),
     (dict(rsa_private="missing"), "Unable to load the RSA private key"),
     (dict(rsa="pq65"), "is not an RSA public key"),
-    (dict(rsa="rsa-1024"), "rsa-1024-public.pem is a 1024-bit RSA key"),
     # Retired keys
     (dict(retired=[("rsa-kid", "rsa-other")]), "another key already uses"),
     (dict(pq="pq65", pq_kid="pq-kid", retired=[("pq-kid", "rsa-other")]), "another key already uses"),
@@ -293,7 +291,16 @@ def test_config_template_ships_no_usable_kid():
 
 
 def test_2048_bit_rsa_key_is_accepted(keys):
+    assert signing_keys.MIN_RSA_KEY_BITS == 2048
     assert load_signing_keys(FakeConfig(keys)).active.public_key.key_size == 2048
+
+
+def test_rsa_key_under_the_minimum_is_refused(keys, monkeypatch):
+    """Shown by raising the minimum over the 2048-bit test key, so that no
+    breakable key is ever generated, even in a temporary directory."""
+    monkeypatch.setattr(signing_keys, "MIN_RSA_KEY_BITS", 2049)
+    with pytest.raises(SigningKeyError, match=r"rsa-public\.pem is a 2048-bit RSA key; .* at least 2049 bits"):
+        load_signing_keys(FakeConfig(keys))
 
 
 # --- rotation: retired keys -------------------------------------------------
