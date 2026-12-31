@@ -1,0 +1,31 @@
+# Versions are pinned (uv.lock, the Dockerfile's FROM lines), so they only move
+# through pull requests opened here, never through a rebuild.
+version: 2
+updates:
+  # Python dependencies: pyproject.toml and uv.lock
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      # The libraries that sign and verify tokens move together and get their own
+      # pull request, so a change to token encoding is never buried in a bulk bump.
+      token-libraries:
+        patterns:
+          - "pyjwt"
+          - "cryptography"
+          - "fabric-fss-utils"
+          - "joserfc"
+      python:
+        patterns:
+          - "*"
+
+  # Base images of the credmgr image
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # Moving to a new Python minor (3.13 -> 3.14) is a decision, not a routine bump
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

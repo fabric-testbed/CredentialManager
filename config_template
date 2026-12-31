@@ -43,6 +43,11 @@ allowed-scopes = cf, mf, all
 max-llt-count-per-project = 5
 # Longest an agent token (POST /tokens/create_agent) may live, in hours; it never outlives its parent token
 agent-token-max-lifetime = 336
+# Longest token that may be issued, in characters. A request for a longer one (an all-project
+# token for a user in very many projects, an agent token naming many slices) is refused with 400.
+# Must fit, with "Authorization: Bearer ", in the header buffer of every proxy in front of every
+# service that accepts Fabric tokens (nginx here: large_client_header_buffers 32k).
+max-token-size = 30000
 llt-role-suffix = tk
 # Public base URL of this credential manager instance (used for safe redirects)
 base-url = https://cm.fabric-testbed.net
@@ -89,7 +94,10 @@ ldap-search-base =
 
 [jwt]
 jwt-public-key = /etc/credmgr/public.pem
-jwt-public-key-kid = b415167211191e2e05b22b54b1d3b7667e764a747722185e722e52e146fe43aa
+# Key id published in /certs and named in every token header. Leave blank to use the key's
+# RFC 7638 thumbprint. A deployment already issuing tokens must keep the kid it publishes today:
+# changing it makes every outstanding token unverifiable.
+jwt-public-key-kid =
 jwt-private-key = /etc/credmgr/private.pem
 jwt-pass-phrase =
 # Algorithm new tokens are signed with: RS256 (default) or ML-DSA-44 / ML-DSA-65 / ML-DSA-87.
@@ -103,6 +111,12 @@ jwt-pq-public-key =
 jwt-pq-public-key-kid =
 jwt-pq-private-key =
 jwt-pq-pass-phrase =
+# Public keys that used to sign and are being rotated out: published in /certs and used to
+# verify, never to sign. Comma-separated kid=path entries; the kid is the one the key was
+# published under while it signed (path alone uses the key's RFC 7638 thumbprint).
+# Remove an entry 1512 hours (the longest token lifetime) after the key stopped signing.
+# See "Rotating the signing key" in the README.
+jwt-retired-public-keys =
 
 [core-api]
 core-api-url = https://alpha-6.fabric-testbed.net/

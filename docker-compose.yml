@@ -57,6 +57,9 @@ services:
       # Post-quantum (ML-DSA) signing key; see "Post-quantum keys" in the README.
       #- ./jwt/pq-public.pem:/etc/credmgr/pq-public.pem
       #- ./jwt/pq-private.pem:/etc/credmgr/pq-private.pem
+      # A signing key being rotated out: its public half only, listed in jwt-retired-public-keys
+      # (see "Rotating the signing key" in the README)
+      #- ./jwt/retired-public.pem:/etc/credmgr/retired-public.pem
     #ports:
     #  - 7000:7000
     #  - 8100:8100

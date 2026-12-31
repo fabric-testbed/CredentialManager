@@ -23,6 +23,8 @@
    - [Configuration](#config)
    - [Deployment](#deploy)
    - [Validate Token Issued By Credential Manager](#validate)
+   - [Rotating the signing key](#rotation)
+   - [Dependencies](#dependencies)
    - [Post-quantum keys](#pqkeys)
  - [Logging](#logging)
    - [Filebeat Configuration](#filebeat)
@@ -292,6 +294,8 @@ prometheus-port = 8100
 enable-core-api = True
 enable-vouch-cookie = True
 token-lifetime = 3600
+# Optional. Longest token that may be issued, in characters (default 30000); see "Token size" below
+max-token-size = 30000
 # Public base URL of this credential manager instance (used for safe redirects in CLI token flow)
 base-url = https://cm.fabric-testbed.net
 
@@ -300,9 +304,11 @@ oauth-client-id =
 oauth-client-secret =
 
 [jwt]
-# RSA key pair Fabric tokens are signed with, and the key id published in /certs
+# RSA key pair Fabric tokens are signed with (2048 bits or more), and the key id published in /certs.
+# Leave the kid blank to use the key's RFC 7638 thumbprint; a deployment already issuing tokens
+# keeps the kid it publishes today.
 jwt-public-key = /etc/credmgr/public.pem
-jwt-public-key-kid = <KID>
+jwt-public-key-kid =
 jwt-private-key = /etc/credmgr/private.pem
 jwt-pass-phrase =
 # RS256 (default) or ML-DSA-44 / ML-DSA-65 / ML-DSA-87
@@ -312,6 +318,8 @@ jwt-pq-public-key =
 jwt-pq-public-key-kid =
 jwt-pq-private-key =
 jwt-pq-pass-phrase =
+# Optional. Public keys rotated out of signing, as kid=path entries; see "Rotating the signing key"
+jwt-retired-public-keys =
 
 [vouch]
 secret =
@@ -341,6 +349,21 @@ Environment-specific `base-url` values:
 - **beta**: `https://beta-2.fabric-testbed.net`
 - **production**: `https://cm.fabric-testbed.net`
 
+##### Token size
+
+A token travels in an `Authorization: Bearer ...` header, and every proxy limits the length of a header line
+(`large_client_header_buffers 4 32k` in `nginx/nginx.conf`). Two kinds of token grow with the request: an all-project
+token (`project_id=all`) lists every active project the user belongs to, and an agent token names up to 100 slices on
+top of its parent's claims. An all-project token passes 32k at roughly 150 to 200 projects, sooner when signed with
+ML-DSA.
+
+`max-token-size` is the longest token Credential Manager will issue, counted in characters of the signed token.
+A request for a longer one is refused with `400` and a message saying what to do (ask for a single project; name
+fewer slices), on `/tokens/create`, `/tokens/create_cli`, `/tokens/refresh` and `/tokens/create_agent`. Nothing is
+recorded for a refused token, and a refused refresh still returns the new refresh token. The default, 30000, fits a
+32k buffer with the `Authorization: Bearer ` prefix; lower it if any service accepting Fabric tokens sits behind a
+proxy with a smaller buffer.
+
 ### <a name="deploy"></a>Deployment
 
 Once the config file has been updated, bring up the containers. By default, self-signed certificates kept in ssl directory are used and referred in docker-compose.yml.
@@ -354,7 +377,24 @@ python scripts/generate_jwt_keys.py
 ```
 
 An existing deployment that keeps its current RSA signing key should place that pair at `./jwt/private.pem` and
-`./jwt/public.pem` instead; replacing the key invalidates every token it signed and requires a new `jwt-public-key-kid`.
+`./jwt/public.pem` instead, and keep the `jwt-public-key-kid` it already publishes: tokens name the kid in their
+header, so changing it makes every outstanding token unverifiable. To replace the key, see
+[Rotating the signing key](#rotation).
+
+Startup checks the RSA key the way it checks the ML-DSA key, and fails with an explanation rather than issue tokens
+nobody can verify:
+
+- The RSA signing key must be at least 2048 bits. Verifiers refuse shorter keys, and so does
+  `scripts/generate_jwt_keys.py --rsa-bits`.
+- `jwt-private-key` and `jwt-public-key` must be a pair (and `jwt-pass-phrase` must open the private key).
+- `jwt-public-key-kid` is optional. Left blank, the kid is the key's RFC 7638 thumbprint, which is also what
+  `scripts/generate_jwt_keys.py` prints. A configured value is used unchanged. `config_template` used to ship a
+  concrete kid (`b4151672...`); a deployment still using it starts, with a warning in the log, because it publishes
+  a kid that is not derived from its key and may be shared with other deployments. Leave it while tokens issued
+  under it are outstanding, and give the next key its own kid when you rotate.
+
+Every token carries `sub`. A request whose identity token has no subject is refused with `400`, and an agent token
+cannot be minted from a parent without one.
 
 ```bash
 # bring up via docker-compose
@@ -410,6 +450,57 @@ verifies the signature only: whether a token has been revoked is known to Creden
 
 Any `fss_utils` release verifies RS256 tokens. Verifying tokens signed with ML-DSA needs `fss_utils` 1.8.0 or later
 and `cryptography` 48 or later; see [Post-quantum keys](#pqkeys) for when that matters.
+
+### <a name="rotation"></a>Rotating the signing key
+
+Replacing a signing key without invalidating the tokens it signed takes an overlap: the old public key stays in
+`/certs`, under the kid it always had, until the last token it signed has expired. Verifiers cache the key set and
+re-read it when they meet a kid they do not know, so the new key needs a kid of its own.
+
+1. Generate the new pair (`python scripts/generate_jwt_keys.py --out jwt-new`), and note the kid the old key is
+   published under today (`curl https://<cm>/certs`).
+2. Mount the old **public** key next to the new pair (see the commented line in docker-compose.yml). Its private key
+   is no longer needed by Credential Manager; remove it from the host.
+3. In `[jwt]`, point `jwt-public-key` / `jwt-private-key` at the new pair, set `jwt-public-key-kid` to a **new**
+   value (or leave it blank for the thumbprint), and list the old key as retired under its **old** kid:
+
+   ```
+   jwt-retired-public-keys = <old kid>=/etc/credmgr/retired-public.pem
+   ```
+
+   Several entries are separated by commas. An entry that is only a path uses the key's RFC 7638 thumbprint as its
+   kid, which is right only if that is the kid it was published under.
+4. Restart `credmgr`. `/certs` lists the signing RSA key first, then the ML-DSA key if one is configured, then the
+   retired keys. New tokens are signed with the new key; tokens signed with the old one keep validating, here and
+   at every service that verifies against `/certs`.
+5. Remove the retired entry once the longest token the old key could have signed has expired: 1512 hours (nine
+   weeks) after step 4.
+
+A retired key is never used to sign and needs no private key. Startup fails if two published keys share a kid, or a
+retired key cannot be read or is neither RSA nor ML-DSA. An ML-DSA key is rotated the same way, with `jwt-pq-*`
+pointing at the new pair. Services that take the first key in `/certs` instead of selecting by kid (see below) verify
+only against the new RSA key from step 4 on; for them the rotation still invalidates outstanding tokens.
+
+### <a name="dependencies"></a>Dependencies
+
+`pyproject.toml` declares every package the code imports directly. `uv.lock` fixes the exact version of each of
+them and of everything they pull in, and the image is built from it: the Dockerfile installs the locked set with
+hash checking and pins its base images, so two builds of the same commit contain the same libraries. This matters
+most for PyJWT, `cryptography`, `fabric_fss_utils` and `joserfc`, which decide how tokens are encoded and what
+`/certs` publishes.
+
+Versions move through pull requests, not rebuilds. Dependabot (`.github/dependabot.yml`) opens them weekly for
+`uv.lock` and for the base images, with the token libraries in a pull request of their own. To refresh by hand
+(needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv lock                               # after editing dependencies in pyproject.toml
+uv lock --upgrade-package pyjwt       # move one package
+uv lock --upgrade                     # move everything
+uv sync --frozen --extra test && uv run --frozen pytest tests   # run the suite against the locked set
+```
+
+Commit `uv.lock` with the change. The image build fails if `uv.lock` is missing.
 
 ### <a name="pqkeys"></a>Post-quantum keys
 

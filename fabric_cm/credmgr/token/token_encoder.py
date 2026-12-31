@@ -91,6 +91,12 @@ class TokenEncoder:
 
         self._add_fabric_claims()
 
+        # Services validating Fabric tokens reject one without a subject. The
+        # identity claims are taken on trust on the cookie path, so check here.
+        sub = self.claims.get(self.SUB)
+        if not isinstance(sub, str) or not sub.strip():
+            raise TokenError("The identity token carries no subject (sub); a Fabric token cannot be issued from it")
+
         if not Utils.is_short_lived(lifetime_in_hours=int(validity_in_seconds/3600)) and \
                 not self._validate_lifetime(validity=validity_in_seconds, project=self.claims[self.PROJECTS][0]):
             raise TokenError(f"User {self.claims[self.EMAIL]} is not authorized to create long lived tokens!")

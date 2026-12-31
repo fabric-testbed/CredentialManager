@@ -173,6 +173,24 @@ class OAuthCredMgr:
         """
         return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
+    @staticmethod
+    def __check_token_size(*, token: str, advice: str):
+        """
+        Refuse a token too long to be carried in an Authorization header.
+
+        Checked on the signed token, because the signature's size depends on
+        the signing algorithm. Call it before anything is recorded: a refused
+        token leaves no row and no event.
+
+        @param token compact JWS as it would be handed out
+        @param advice what the caller can do to get a smaller token
+        """
+        max_size = CONFIG_OBJ.get_max_token_size()
+        if len(token) > max_size:
+            raise OAuthCredMgrError(f"CredMgr: the token would be {len(token)} characters long, over the "
+                                    f"{max_size} allowed; services would refuse it as too large. {advice}",
+                                    http_error_code=BAD_REQUEST)
+
     def __generate_token_and_save_info(self, ci_logon_id_token: str, scope: str, remote_addr: str,
                                        comment: str = None, cookie: str = None, lifetime: int = 4,
                                        refresh: bool = False, project_id: str = None,
@@ -212,6 +230,12 @@ class OAuthCredMgr:
                 LOG.error(f"Unable to validate provided token: {code}/{claims_or_exception}")
                 raise claims_or_exception
 
+            # TokenEncoder refuses this too; said here so the caller is told why
+            sub = claims_or_exception.get("sub")
+            if not isinstance(sub, str) or not sub.strip():
+                raise OAuthCredMgrError("CredMgr: the identity token carries no subject (sub); "
+                                        "a token cannot be issued from it", http_error_code=BAD_REQUEST)
+
             # Create an encoder
             token_encoder = TokenEncoder(id_token=ci_logon_id_token, idp_claims=claims_or_exception,
                                          project_id=project_id, project_name=project_name,
@@ -229,6 +253,12 @@ class OAuthCredMgr:
             token = token_encoder.encode(private_key=signing_key.private_key_file, validity_in_seconds=validity,
                                          kid=signing_key.kid, pass_phrase=signing_key.pass_phrase,
                                          algorithm=signing_key.alg)
+
+            if str(token_encoder.project_id).lower() == "all":
+                advice = "Request a token for a specific project instead of all projects."
+            else:
+                advice = "Contact the FABRIC administrators."
+            self.__check_token_size(token=token, advice=advice)
 
             # CM's own key for the token, used by revoke, delete and get
             token_hash = self.__generate_token_hash(token=token)
@@ -394,6 +424,12 @@ class OAuthCredMgr:
         except ProjectAccessError as e:
             self.log.error(f"Token refused for the requested project: {e}")
             raise OAuthCredMgrError(str(e), http_error_code=FORBIDDEN, refresh_token=new_refresh_token)
+        except OAuthCredMgrError as e:
+            # Already written for the caller and carrying its own status, such
+            # as a token refused for its size. Keep both; add the refresh token.
+            self.log.error(f"Token refused after refresh: {e}")
+            raise OAuthCredMgrError(str(e), http_error_code=e.get_http_error_code(),
+                                    refresh_token=new_refresh_token)
         except Exception as e:
             self.log.error(f"Exception error while generating Fabric Token: {e}")
             self.log.error("Failed generating the token after refresh")
@@ -569,6 +605,10 @@ class OAuthCredMgr:
         if project_id is None:
             raise OAuthCredMgrError("CredMgr: the parent token names no project", http_error_code=BAD_REQUEST)
 
+        parent_sub = parent_claims.get("sub")
+        if not isinstance(parent_sub, str) or not parent_sub.strip():
+            raise OAuthCredMgrError("CredMgr: the parent token has no subject (sub)", http_error_code=BAD_REQUEST)
+
         parent_exp = parent_claims.get("exp")
         if parent_exp is None:
             raise OAuthCredMgrError("CredMgr: the parent token has no expiry", http_error_code=BAD_REQUEST)
@@ -596,6 +636,9 @@ class OAuthCredMgr:
             LOG.error(f"Failed to encode the agent token: {token_or_exception}")
             raise OAuthCredMgrError("CredMgr: failed to sign the agent token")
         token = token_or_exception
+
+        self.__check_token_size(token=token, advice="Name fewer slices, or mint the agent token from a token "
+                                                    "issued for a single project.")
 
         expires_at = datetime.fromtimestamp(claims["exp"], tz=timezone.utc)
         token_hash = self.__generate_token_hash(token=token)

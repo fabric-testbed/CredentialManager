@@ -11,7 +11,6 @@ with it. These are token signing keys only; do not reuse the TLS key.
 """
 import argparse
 import getpass
-import hashlib
 import os
 import sys
 
@@ -20,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
 from fabric_cm.credmgr.token import mldsa  # noqa: E402
+from fabric_cm.credmgr.token.signing_keys import MIN_RSA_KEY_BITS, rsa_thumbprint  # noqa: E402
 
 PQ_KEY_TYPES = {alg: types[0] for alg, types in mldsa._KEY_TYPES.items()}
 
@@ -45,16 +45,20 @@ def load_public(path: str):
         return serialization.load_pem_public_key(fh.read())
 
 
-def main() -> int:
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default="jwt", help="directory to write the keys to (default: ./jwt)")
     parser.add_argument("--pq-only", action="store_true", help="generate only the post-quantum pair")
     parser.add_argument("--pq-algorithm", default="ML-DSA-65", choices=sorted(mldsa.ALGORITHMS),
                         help="ML-DSA parameter set (default: ML-DSA-65, NIST security category 3)")
-    parser.add_argument("--rsa-bits", type=int, default=3072, help="RSA modulus size (default: 3072)")
+    parser.add_argument("--rsa-bits", type=int, default=3072,
+                        help=f"RSA modulus size (default: 3072, minimum: {MIN_RSA_KEY_BITS})")
     parser.add_argument("--encrypt", action="store_true",
                         help="prompt for a pass phrase and encrypt the private keys with it")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+
+    if args.rsa_bits < MIN_RSA_KEY_BITS:
+        parser.error(f"--rsa-bits must be at least {MIN_RSA_KEY_BITS}; verifiers refuse shorter RSA keys")
 
     if not mldsa.is_supported():
         print("ML-DSA is not available: cryptography >= 48 is required.", file=sys.stderr)
@@ -74,11 +78,14 @@ def main() -> int:
         key = rsa.generate_private_key(public_exponent=65537, key_size=args.rsa_bits)
         created = write_pair(args.out, "private.pem", "public.pem", key, pass_phrase)
         print(f"RSA pair: {'written' if created else 'already present, left unchanged'}")
-        der = load_public(os.path.join(args.out, "public.pem")).public_bytes(
-            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        # The kid Credential Manager derives when jwt-public-key-kid is left blank
+        rsa_public = load_public(os.path.join(args.out, "public.pem"))
         settings += ["jwt-public-key = /etc/credmgr/public.pem",
-                     f"jwt-public-key-kid = {hashlib.sha256(der).hexdigest()}",
+                     f"jwt-public-key-kid = {rsa_thumbprint(rsa_public)}",
                      "jwt-private-key = /etc/credmgr/private.pem"]
+        if not created:
+            print("The RSA pair was already there. If it is already signing tokens, keep the "
+                  "jwt-public-key-kid it is published under, not the one printed below.")
 
     created = write_pair(args.out, "pq-private.pem", "pq-public.pem",
                          PQ_KEY_TYPES[args.pq_algorithm].generate(), pass_phrase)
